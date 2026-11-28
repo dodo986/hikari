@@ -97,6 +97,13 @@ func serve(ctx context.Context, log *slog.Logger, d *daemon, srv *api.Server, so
 	if err != nil {
 		return err
 	}
+	if appImagePath() != "" {
+		// Copies before 0.9.2 kept an updated build under $XDG_DATA_HOME/hikari/app
+		// and AppRun preferred it; a half-written one carried no window and stopped
+		// the AppImage from starting. Nothing writes it now, so drop it once the
+		// socket is ours (a second daemon still fails at the bind first).
+		d.pruneLegacyPayload()
+	}
 	if !noWS {
 		ep, err := startWS(ctx, log, srv, d.art)
 		if err != nil {

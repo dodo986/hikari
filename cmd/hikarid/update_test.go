@@ -287,3 +287,44 @@ func TestAppImageRestartEnvDropsTheOldMount(t *testing.T) {
 		t.Fatalf("env = %v, want %v", got, want)
 	}
 }
+
+// A leftover payload from the pre-0.9.2 updater must go. A partial one (no
+// hikari-ui) used to shadow the image through AppRun and stop it from starting.
+func TestPruneLegacyPayloadRemovesALeftoverBuild(t *testing.T) {
+	dir := t.TempDir()
+	payload := filepath.Join(dir, "app")
+	if err := os.MkdirAll(filepath.Join(payload, "usr", "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(payload, "usr", "bin", "hikarid"), []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "state.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HIKARI_APP_PAYLOAD", payload)
+
+	d := &daemon{log: discardLogger()}
+	d.pruneLegacyPayload()
+
+	if _, err := os.Stat(payload); !os.IsNotExist(err) {
+		t.Fatalf("the old payload is still there (stat err = %v)", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "state.json")); err != nil {
+		t.Fatalf("pruning took a neighbour with it: %v", err)
+	}
+}
+
+// The image must run its own tree: the old fallback to a build in the data dir is
+// what turned one half-written update into an AppImage that never started again.
+func TestAppRunDoesNotRunALegacyPayload(t *testing.T) {
+	script, err := os.ReadFile(filepath.Join("..", "..", "packaging", "appimage", "AppRun"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"payload=", `"$payload"`} {
+		if strings.Contains(string(script), forbidden) {
+			t.Fatalf("AppRun still prefers a build in the data dir (%q)", forbidden)
+		}
+	}
+}

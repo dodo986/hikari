@@ -119,10 +119,12 @@ does not match the version argument.
   release's `hikari-v<version>-<arch>.AppImage`, proves it against that release's
   `.sha256` (`internal/update.FindInstaller`/`Download`), writes it in the
   AppImage's own folder as `.<name>.update` and renames it over the running file,
-  so the name always holds a whole file. `AppRun`'s
-  `$XDG_DATA_HOME/hikari/app` fallback is the old payload mechanism; a successful
-  swap removes it, and nothing new writes it. Do not reintroduce a build step
-  there: an AppImage update must not need a Go toolchain.
+  so the name always holds a whole file. `AppRun` runs only the image's own
+  `usr/bin`: copies before 0.9.2 let a build under `$XDG_DATA_HOME/hikari/app`
+  shadow it, the update never wrote the window there, and a failed one left a
+  partial folder that stopped every later launch. `hikarid` removes a leftover at
+  startup and after a swap, and nothing writes it. Do not reintroduce a build
+  step there: an AppImage update must not need a Go toolchain.
 - **State reads.** `StateStore.Entry` hands out a deep copy of the entry;
   mutate the store through `UpdateEntry`. A previously read entry never
   reflects later writes.

@@ -315,9 +315,11 @@ func resolveAppImage(path string) (string, error) {
 
 func percent(v float64) *float64 { return &v }
 
-// An older copy kept the build it had updated itself to in this folder and AppRun
-// ran that instead of the image. A release now replaces the image itself, so the
-// shadow copy has to go: left in place it would keep serving the old version.
+// Copies before 0.9.2 kept the build they had updated themselves to in this
+// folder and AppRun ran that instead of the image. The update could never fill it
+// in completely (it carried no hikari-ui), and a half-written one stopped the
+// AppImage from starting; the image now replaces its own file, so a leftover is
+// removed on startup and after a successful swap.
 func (d *daemon) pruneLegacyPayload() {
 	dir := d.appPayloadDir()
 	if _, err := os.Stat(dir); err != nil {
