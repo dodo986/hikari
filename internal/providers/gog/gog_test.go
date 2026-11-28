@@ -401,3 +401,33 @@ func TestRefreshKeepsInstallThatRacedIt(t *testing.T) {
 		t.Fatalf("the refresh overwrote the completed install: %+v", got)
 	}
 }
+
+// gogdl can end a refused login with exit 0 and no credentials written. Only a
+// stored token is a session, so the login has to fail instead of reporting
+// success with nothing signed in.
+const fakeGogdlNoCredentials = `#!/bin/sh
+if [ "$1" = "--auth-config-path" ]; then
+  shift 2
+fi
+case "$1" in
+  auth) exit 0 ;;
+esac
+exit 1
+`
+
+func TestLoginNeedsStoredCredentials(t *testing.T) {
+	p, paths := newProviderWithGogdl(t, fakeGogdlNoCredentials)
+	if err := os.WriteFile(filepath.Join(paths.EngineGOG, "auth.json"), []byte(`{"foo":1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st, err := p.AuthStatus(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.LoggedIn {
+		t.Fatalf("an auth.json with no token reads as logged in: %+v", st)
+	}
+	if _, err := p.CompleteLogin(context.Background(), "bad-code"); err == nil || !strings.Contains(err.Error(), "GOG login failed") {
+		t.Fatalf("want an actionable failure, got %v", err)
+	}
+}

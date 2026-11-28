@@ -591,11 +591,16 @@ func (p *Provider) AuthStatus(ctx context.Context) (library.AuthStatus, error) {
 	if err != nil {
 		return st, nil
 	}
-	var creds struct {
-		UserID string `json:"user_id"`
+	var creds Credentials
+	if json.Unmarshal(b, &creds) != nil {
+		return st, nil
 	}
-	_ = json.Unmarshal(b, &creds)
-	st.LoggedIn = len(b) > 2
+	// The file only counts when it holds a token or a user: gogdl leaves one
+	// behind on a refused login, and CompleteLogin trusts this as its signal.
+	if creds.AccessToken == "" && creds.UserID == "" {
+		return st, nil
+	}
+	st.LoggedIn = true
 	st.UserID = creds.UserID
 	return st, nil
 }
@@ -618,7 +623,20 @@ func (p *Provider) CompleteLogin(ctx context.Context, code string) (library.Auth
 	if err := json.Unmarshal([]byte(res.Stdout), &reply); err == nil && reply.Error != "" {
 		return library.AuthStatus{}, fmt.Errorf("GOG login failed: %s", reply.Error)
 	}
-	return p.AuthStatus(ctx)
+	// gogdl can end a refused login with exit 0 and nothing written, so the
+	// stored credentials are the only reliable signal of success.
+	st, err := p.AuthStatus(ctx)
+	if err != nil {
+		return library.AuthStatus{}, err
+	}
+	if !st.LoggedIn {
+		detail := common.FirstLines(res.Stderr, 5)
+		if detail == "" {
+			detail = "gogdl did not store a login; check the code and try again"
+		}
+		return library.AuthStatus{}, fmt.Errorf("GOG login failed: %s", detail)
+	}
+	return st, nil
 }
 
 func (p *Provider) Logout(ctx context.Context) error {

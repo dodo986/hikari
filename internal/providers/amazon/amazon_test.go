@@ -195,3 +195,38 @@ func TestMissingEngine(t *testing.T) {
 		t.Fatalf("want missing-engine error, got %v", err)
 	}
 }
+
+// nile prints the success line after registering the device, but the account it
+// belongs to is what makes a session; without it the login has to fail.
+const fakeNileNoUser = `#!/bin/sh
+case "$1" in
+  auth)
+    printf '{"url":"https://example.test/amazon-login","code_verifier":"cv","serial":"sr","client_id":"cid"}'
+    exit 0 ;;
+  register)
+    echo "[AUTH_MANAGER]: Info: Succesfully registered a device" >&2
+    exit 0 ;;
+esac
+exit 1
+`
+
+func TestRegisteredDeviceWithoutAUserIsNotALogin(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "nile")
+	if err := os.WriteFile(bin, []byte(fakeNileNoUser), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	paths := config.ResolveFrom(t.TempDir(), t.TempDir())
+	if err := paths.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	eng := engine.NewManager(config.EnginesSettings{NileBin: bin}, nil)
+	p := New(eng, engine.NewRunner(slog.New(slog.DiscardHandler)), paths)
+
+	if _, err := p.BeginLogin(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.CompleteLogin(context.Background(), "code"); err == nil || !strings.Contains(err.Error(), "amazon login failed") {
+		t.Fatalf("want an actionable failure, got %v", err)
+	}
+}

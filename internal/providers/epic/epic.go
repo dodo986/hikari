@@ -538,6 +538,12 @@ func (p *Provider) AuthStatus(ctx context.Context) (library.AuthStatus, error) {
 	if json.Unmarshal(b, &user) != nil {
 		return st, nil
 	}
+	// A file that names no account is not a session: legendary can leave one
+	// behind when a login is refused, and CompleteLogin trusts this file as the
+	// only signal of success.
+	if user.DisplayName == "" && user.AccountID == "" {
+		return st, nil
+	}
 	st.LoggedIn = true
 	st.User = user.DisplayName
 	st.UserID = user.AccountID

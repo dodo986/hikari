@@ -71,7 +71,7 @@ export class RpcClient {
     return () => set.delete(handler)
   }
 
-  call<T>(method: string, params: unknown = {}): Promise<T> {
+  call<T>(method: string, params: unknown = {}, timeoutMs: number = REQUEST_TIMEOUT_MS): Promise<T> {
     const socket = this.socket
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       return Promise.reject(new Error('hikarid is not connected'))
@@ -82,7 +82,7 @@ export class RpcClient {
       const timer = window.setTimeout(() => {
         this.pending.delete(id)
         reject(new Error(`${method} timed out`))
-      }, REQUEST_TIMEOUT_MS)
+      }, timeoutMs)
       this.pending.set(id, {
         resolve: resolve as (value: unknown) => void,
         reject,

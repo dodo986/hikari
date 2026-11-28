@@ -63,7 +63,7 @@ func (d *daemon) registerAuth(srv *api.Server) {
 		if err != nil {
 			return nil, api.Errorf(api.CodeNotAvailable, "%s", err)
 		}
-		srv.Publish("auth.changed", map[string]any{"store": p.Store, "logged_in": st.LoggedIn})
+		publishSession(srv, p.Store, st.LoggedIn)
 		return map[string]any{"state": "ok", "user": map[string]any{"name": st.User, "id": st.UserID}}, nil
 	})
 
@@ -120,7 +120,7 @@ func (d *daemon) registerAuth(srv *api.Server) {
 		if err != nil {
 			return nil, api.Errorf(api.CodeNotAvailable, "%s", err)
 		}
-		srv.Publish("auth.changed", map[string]any{"store": p.Store, "logged_in": st.LoggedIn})
+		publishSession(srv, p.Store, st.LoggedIn)
 		return map[string]any{"state": "ok", "user": map[string]any{"name": st.User, "id": st.UserID}}, nil
 	})
 
@@ -138,9 +138,18 @@ func (d *daemon) registerAuth(srv *api.Server) {
 		if err := a.Logout(c); err != nil {
 			return nil, api.Errorf(api.CodeNotAvailable, "%s", err)
 		}
-		srv.Publish("auth.changed", map[string]any{"store": p.Store, "logged_in": false})
+		publishSession(srv, p.Store, false)
 		return map[string]any{}, nil
 	})
+}
+
+// publishSession tells every window that a store's session changed. Signing in
+// or out changes the games that store contributes, so the library is told too:
+// without it a fresh login showed "Connected" while the library stayed empty
+// until somebody pressed Refresh.
+func publishSession(srv *api.Server, store string, loggedIn bool) {
+	srv.Publish("auth.changed", map[string]any{"store": store, "logged_in": loggedIn})
+	srv.Publish("library.changed", map[string]any{"store": store})
 }
 
 func (d *daemon) storeLoggedIn(ctx context.Context, store string) bool {

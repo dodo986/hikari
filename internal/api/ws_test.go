@@ -304,3 +304,68 @@ func TestWSServesAssetsBehindTheToken(t *testing.T) {
 		t.Fatalf("missing asset = %d, want 404", code)
 	}
 }
+
+// The same guarantee over the window's websocket: one login waiting for its code
+// cannot freeze the status and library calls behind it.
+func TestWSSlowHandlerDoesNotBlockTheConnection(t *testing.T) {
+	h := startWS(t)
+	release := make(chan struct{})
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	})
+	h.srv.Register("test.slow", func(context.Context, json.RawMessage) (any, error) {
+		<-release
+		return map[string]any{"slow": true}, nil
+	})
+	h.srv.Register("test.quick", func(context.Context, json.RawMessage) (any, error) {
+		return map[string]any{"quick": true}, nil
+	})
+
+	conn, err := dialWS(t, h.url+"?token="+h.token, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+
+	for _, req := range []struct {
+		id     int
+		method string
+	}{{1, "test.slow"}, {2, "test.quick"}} {
+		frame, err := EncodeRequest(req.id, req.method, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := conn.Write(context.Background(), websocket.MessageText, frame); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	read := func() Response {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			t.Fatalf("no reply: %v", err)
+		}
+		var resp Response
+		if err := json.Unmarshal(data, &resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	var id int64
+	first := read()
+	if err := json.Unmarshal(first.ID, &id); err != nil || id != 2 {
+		t.Fatalf("first reply was for id %s, want the quick request (2)", first.ID)
+	}
+	close(release)
+	second := read()
+	if err := json.Unmarshal(second.ID, &id); err != nil || id != 1 {
+		t.Fatalf("second reply was for id %s, want the slow request (1)", second.ID)
+	}
+}

@@ -428,3 +428,33 @@ func TestNullAppNameDLCIsSkipped(t *testing.T) {
 		t.Fatalf("DLCs = %+v, want only the installable one", info.DLCs)
 	}
 }
+
+// A refused login can still leave a user.json behind. A file that names no
+// account must not read as a session, or CompleteLogin would report success and
+// the window would say "Signed in to Epic" with nothing to sign in to.
+const fakeLegendaryEmptyUser = `#!/bin/sh
+case "$1" in
+  auth)
+    mkdir -p "$LEGENDARY_CONFIG_PATH"
+    printf '{}' > "$LEGENDARY_CONFIG_PATH/user.json"
+    exit 0 ;;
+esac
+exit 1
+`
+
+func TestCredentialsWithoutAnAccountAreNotALogin(t *testing.T) {
+	p, paths := newTestProvider(t, fakeLegendaryEmptyUser)
+	if err := os.WriteFile(filepath.Join(paths.EngineEpic, "user.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st, err := p.AuthStatus(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.LoggedIn {
+		t.Fatalf("a user.json with no account reads as logged in: %+v", st)
+	}
+	if _, err := p.CompleteLogin(context.Background(), "bad-code"); err == nil {
+		t.Fatal("a login that stored no account must be an error")
+	}
+}

@@ -227,12 +227,12 @@ func readLine(r *bufio.Reader, max int) ([]byte, error) {
 var errLineTooLong = errors.New("request line too long")
 
 func (s *Server) serveConn(ctx context.Context, conn net.Conn) {
-	// A handler panic must not take the daemon down (the websocket path is
-	// protected by net/http's per-connection recover). Log it, drop this
-	// connection, and let Serve keep accepting.
+	// A panicking reader or reply must not take the daemon down (handlers are
+	// recovered per request in answer). Log it, drop this connection, and let
+	// Serve keep accepting.
 	defer func() {
 		if r := recover(); r != nil {
-			s.log.Error("handler panicked", "err", r)
+			s.log.Error("connection panicked", "err", r)
 			_ = conn.Close()
 		}
 	}()
@@ -256,9 +256,24 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn) {
 		if len(req.ID) == 0 || string(req.ID) == "null" {
 			continue
 		}
-		resp := s.dispatch(ctx, conn, req)
-		s.reply(&wmu, conn, resp)
+		go s.answer(ctx, conn, req, func(resp *Response) {
+			s.reply(&wmu, conn, resp)
+		})
 	}
+}
+
+// answer runs one request off its connection's read loop. A handler that waits
+// for a person (a browser login waits minutes) or for a slow engine must not
+// stop the calls queued behind it on that same connection. Replies carry their
+// request id, and each transport serialises its writes, so they stay whole.
+func (s *Server) answer(ctx context.Context, conn peer, req Request, send func(*Response)) {
+	defer func() {
+		if r := recover(); r != nil {
+			s.log.Error("handler panicked", "method", req.Method, "err", r)
+			send(&Response{JSONRPC: "2.0", ID: req.ID, Error: &Error{Code: CodeInternal, Message: "handler panicked"}})
+		}
+	}()
+	send(s.dispatch(ctx, conn, req))
 }
 
 func (s *Server) reply(wmu *sync.Mutex, conn peer, resp *Response) {

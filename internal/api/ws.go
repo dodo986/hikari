@@ -149,9 +149,9 @@ func (s *Server) serveWS(ctx context.Context, conn *websocket.Conn) {
 		if len(req.ID) == 0 || string(req.ID) == "null" {
 			continue
 		}
-		if err := p.writeFrame(s.dispatch(ctx, p, req)); err != nil {
-			return
-		}
+		go s.answer(ctx, p, req, func(resp *Response) {
+			_ = p.writeFrame(resp)
+		})
 	}
 }
 

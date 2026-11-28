@@ -138,6 +138,54 @@ describe('rpc client', () => {
     expect(states).toContain('offline')
   })
 
+  it('times a normal call out after thirty seconds', async () => {
+    const client = new RpcClient(async () => endpoint)
+    client.start()
+    await settle()
+    latest().accept()
+
+    vi.useFakeTimers()
+    try {
+      const call = client.call('library.list')
+      const timedOut = expect(call).rejects.toThrow('timed out')
+      await vi.advanceTimersByTimeAsync(30_001)
+      await timedOut
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('lets a call that asked for longer outlive the default timeout', async () => {
+    // auth.login.auto waits up to five minutes for the person in the browser;
+    // the 30 s every other call gets used to reject it while it was still going,
+    // which made the window fall back to the manual code flow mid-login.
+    const client = new RpcClient(async () => endpoint)
+    client.start()
+    await settle()
+    latest().accept()
+
+    vi.useFakeTimers()
+    try {
+      let settled: 'resolved' | 'rejected' | null = null
+      const call = client.call<{ state: string }>('auth.login.auto', {}, 7 * 60_000)
+      call.then(
+        () => {
+          settled = 'resolved'
+        },
+        () => {
+          settled = 'rejected'
+        },
+      )
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(settled).toBeNull()
+      latest().deliver({ jsonrpc: '2.0', id: 1, result: { state: 'ok' } })
+      await vi.advanceTimersByTimeAsync(0)
+      await expect(call).resolves.toEqual({ state: 'ok' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('rejects pending calls synchronously and invalidates stale open attempts on retry()', async () => {
     let resolveFirst!: (value: { url: string; token: string }) => void
     let callCount = 0

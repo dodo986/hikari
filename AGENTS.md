@@ -101,6 +101,14 @@ does not match the version argument.
   listener is behind the same token (`WSConfig.Assets`).
 - **Loopback only.** The websocket binds `127.0.0.1:0`; `hostAllowed` blocks DNS
   rebinding and `Origin` is checked. Do not widen either without a reason.
+- **Requests do not run on the connection's read loop.** `serveConn` and
+  `serveWS` hand every request to `Server.answer` in its own goroutine, so a
+  handler that waits for a person (a browser login takes minutes) cannot freeze
+  the status and library calls queued behind it. Handlers may run concurrently
+  and must not assume they own the connection; replies carry their request id
+  and each transport serialises its writes. In the window, the RPC client times
+  every call at 30 s (`REQUEST_TIMEOUT_MS`); a call that legitimately waits
+  longer (`auth.login.auto`) passes its own timeout.
 - **Paths and modes.** User data under `$XDG_DATA_HOME/hikari`, config under
   `$XDG_CONFIG_HOME/hikari`, endpoint under `$XDG_RUNTIME_DIR/hikari/ws.json`,
   socket at `$XDG_RUNTIME_DIR/hikari.sock`. Secrets go to the system keyring

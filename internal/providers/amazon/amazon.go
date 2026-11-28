@@ -385,7 +385,20 @@ func (p *Provider) CompleteLogin(ctx context.Context, code string) (library.Auth
 	if !registerSuccess.MatchString(res.Stderr) {
 		return library.AuthStatus{}, fmt.Errorf("amazon login failed: %s", common.FirstLines(res.Stderr, 5))
 	}
-	return p.AuthStatus(ctx)
+	// A device can be registered without nile storing the account it belongs
+	// to; only current_user.json names a session.
+	st, err := p.AuthStatus(ctx)
+	if err != nil {
+		return library.AuthStatus{}, err
+	}
+	if !st.LoggedIn {
+		detail := common.FirstLines(res.Stderr, 5)
+		if detail == "" {
+			detail = "nile did not store a login; check the code and try again"
+		}
+		return library.AuthStatus{}, fmt.Errorf("amazon login failed: %s", detail)
+	}
+	return st, nil
 }
 
 func (p *Provider) Logout(ctx context.Context) error {

@@ -336,3 +336,70 @@ func TestOversizedRequestLineClosesTheConnection(t *testing.T) {
 		t.Fatal("connection stayed open after an oversized request line")
 	}
 }
+
+// A handler that waits for a person — a browser login waits up to five minutes —
+// must not hold up the requests queued behind it on the same connection. A
+// window sends its login and then still asks for status while it waits.
+func TestASlowHandlerDoesNotBlockTheConnection(t *testing.T) {
+	s, path := startServer(t)
+	release := make(chan struct{})
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	})
+	s.Register("test.slow", func(context.Context, json.RawMessage) (any, error) {
+		<-release
+		return map[string]any{"slow": true}, nil
+	})
+	s.Register("test.quick", func(context.Context, json.RawMessage) (any, error) {
+		return map[string]any{"quick": true}, nil
+	})
+
+	conn, err := net.Dial("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	slow, err := EncodeRequest(1, "test.slow", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	quick, err := EncodeRequest(2, "test.quick", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Both go out before either is answered.
+	if _, err := conn.Write(append(append(append(slow, '\n'), quick...), '\n')); err != nil {
+		t.Fatal(err)
+	}
+
+	r := bufio.NewReader(conn)
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	line, err := r.ReadString('\n')
+	if err != nil {
+		t.Fatalf("the quick request was held behind the slow one: %v", err)
+	}
+	var first Response
+	if err := json.Unmarshal([]byte(line), &first); err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	if err := json.Unmarshal(first.ID, &id); err != nil || id != 2 {
+		t.Fatalf("first reply was for id %s, want the quick request (2)", first.ID)
+	}
+	close(release)
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	line, err = r.ReadString('\n')
+	if err != nil {
+		t.Fatalf("the slow reply never arrived: %v", err)
+	}
+	if err := json.Unmarshal([]byte(line), &first); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(first.ID, &id); err != nil || id != 1 {
+		t.Fatalf("second reply was for id %s, want the slow request (1)", first.ID)
+	}
+}

@@ -48,7 +48,10 @@ export const beginLogin = (store: string) => rpc.call<LoginStart>('auth.login', 
 export const completeLogin = (store: string, code: string) =>
   rpc.call<LoginStart>('auth.login', { store, code })
 
-export const autoLogin = (store: string) => rpc.call<LoginStart>('auth.login.auto', { store })
+// A browser login waits for the person using it: the daemon gives it five
+// minutes, so this call gets longer than the 30 s every other call is allowed.
+export const autoLogin = (store: string) =>
+  rpc.call<LoginStart>('auth.login.auto', { store }, 7 * 60_000)
 
 export const logout = (store: string) => rpc.call<unknown>('auth.logout', { store })
 
