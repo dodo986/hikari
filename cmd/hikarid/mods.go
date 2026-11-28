@@ -387,12 +387,43 @@ func (d *daemon) registerMods(srv *api.Server) {
 		}
 		load(c)
 		return d.startModsJob(c, srv, p.Game, phase, func(ctx context.Context, sink mods.Sink) (string, error) {
-			return d.mods.Install(ctx, mods.InstallRequest{
+			name, err := d.mods.Install(ctx, mods.InstallRequest{
 				Game: p.Game, Profile: p.Profile, Archive: p.Archive, URL: p.URL,
 				Name: p.Name, ModID: p.ModID, FileID: p.FileID,
 			}, sink)
+			if err != nil {
+				return "", err
+			}
+			return name, d.deployAfterInstall(ctx, sink, p.Game, p.Profile)
 		})
 	})
+}
+
+// deployAfterInstall applies a profile that is already deployed, so a mod just
+// installed is live when the game starts. The backend's own update path does the
+// same; install did not, and the window still said "Deployed", so a freshly
+// installed mod sat in staging while the game ran without it until somebody
+// pressed Deploy again. A profile that was never deployed is left to that first
+// Deploy press.
+func (d *daemon) deployAfterInstall(ctx context.Context, sink mods.Sink, game, profile string) error {
+	games, err := d.mods.Games(ctx)
+	if err != nil {
+		return err
+	}
+	for _, g := range games {
+		if g.ID != game && g.Name != game {
+			continue
+		}
+		if !g.DeployActive || g.DeployedProfile == "" {
+			return nil
+		}
+		if profile != "" && profile != g.DeployedProfile {
+			return nil
+		}
+		sink.Log(fmt.Sprintf("deploying %s so the change is live", g.DeployedProfile))
+		return d.mods.Deploy(ctx, game, g.DeployedProfile, sink)
+	}
+	return nil
 }
 
 // ensureBackend runs the one-time Python package install on a fresh machine, so

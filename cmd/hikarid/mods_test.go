@@ -541,3 +541,102 @@ func TestFailedAutomaticModsSetupIsRetried(t *testing.T) {
 		t.Fatalf("Setup was called %d time(s), want a retry after the failure", got)
 	}
 }
+
+// Installing into a profile that is already deployed applies it: a user who has
+// deployed a game expects the next mod to be live, not staged behind a "Deployed"
+// badge until they press Deploy again. redscript reached a Cyberpunk install this
+// way and the game ran without it.
+func TestInstallingAModDeploysAnAppliedProfile(t *testing.T) {
+	d, client := startDaemon(t)
+	fake := mods.NewFake()
+	d.mods = fake
+	if err := client.Subscribe("mods.progress", "mods.done", "mods.log"); err != nil {
+		t.Fatal(err)
+	}
+
+	var start struct {
+		Job string `json:"job"`
+	}
+	if err := client.Call("mods.deploy", map[string]any{"game": "cyberpunk_2077", "profile": "default"}, &start); err != nil {
+		t.Fatalf("mods.deploy: %v", err)
+	}
+	if done := awaitModsDone(t, client); done["ok"] != true {
+		t.Fatalf("deploy done = %v, want ok", done)
+	}
+	if got := fake.DeployCount(); got != 1 {
+		t.Fatalf("deploys = %d, want 1", got)
+	}
+
+	if err := client.Call("mods.install", map[string]any{
+		"game": "cyberpunk_2077", "profile": "default", "archive": "/tmp/redscript-0.5.32.zip",
+	}, &start); err != nil {
+		t.Fatalf("mods.install: %v", err)
+	}
+	if start.Job == "" {
+		t.Fatal("mods.install returned no job id")
+	}
+	if done := awaitModsDone(t, client); done["ok"] != true {
+		t.Fatalf("install done = %v, want ok", done)
+	}
+	if got := fake.DeployCount(); got != 2 {
+		t.Fatalf("deploys = %d, want the install to apply the profile (2)", got)
+	}
+}
+
+// A profile that was never deployed is left staged: pressing Deploy is still the
+// step that first puts mods into the game.
+func TestInstallingAModLeavesANeverDeployedProfileStaged(t *testing.T) {
+	d, client := startDaemon(t)
+	fake := mods.NewFake()
+	d.mods = fake
+	if err := client.Subscribe("mods.progress", "mods.done", "mods.log"); err != nil {
+		t.Fatal(err)
+	}
+
+	var start struct {
+		Job string `json:"job"`
+	}
+	if err := client.Call("mods.install", map[string]any{
+		"game": "skyrim_se", "profile": "default", "archive": "/tmp/SkyUI.7z",
+	}, &start); err != nil {
+		t.Fatalf("mods.install: %v", err)
+	}
+	if done := awaitModsDone(t, client); done["ok"] != true {
+		t.Fatalf("install done = %v, want ok", done)
+	}
+	if got := fake.DeployCount(); got != 0 {
+		t.Fatalf("deploys = %d, want a never-deployed profile left alone", got)
+	}
+}
+
+// A change to a profile that is not the deployed one must not be applied to it.
+func TestInstallingIntoAnotherProfileDoesNotTouchTheDeployedOne(t *testing.T) {
+	d, client := startDaemon(t)
+	fake := mods.NewFake()
+	d.mods = fake
+	if err := client.Subscribe("mods.progress", "mods.done", "mods.log"); err != nil {
+		t.Fatal(err)
+	}
+
+	var start struct {
+		Job string `json:"job"`
+	}
+	if err := client.Call("mods.deploy", map[string]any{"game": "skyrim_se", "profile": "default"}, &start); err != nil {
+		t.Fatalf("mods.deploy: %v", err)
+	}
+	if done := awaitModsDone(t, client); done["ok"] != true {
+		t.Fatalf("deploy done = %v, want ok", done)
+	}
+
+	if err := client.Call("mods.install", map[string]any{
+		"game": "skyrim_se", "profile": "vanilla-plus", "archive": "/tmp/SkyUI.7z",
+	}, &start); err != nil {
+		t.Fatalf("mods.install: %v", err)
+	}
+	if done := awaitModsDone(t, client); done["ok"] != true {
+		t.Fatalf("install done = %v, want ok", done)
+	}
+	if got := fake.DeployCount(); got != 1 {
+		t.Fatalf("deploys = %d, want the deployed profile untouched (1)", got)
+	}
+}

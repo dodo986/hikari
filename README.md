@@ -37,8 +37,9 @@ Be aware that hikari is being developed as a hobby project for my own fun and us
   search its mods, see a profile's modlist, and install from the Nexus site
   in priority order, pick a profile and deploy it, restore the game to
   vanilla, install mod archives (FOMOD installers included), browsed files
-  or `nxm://` downloads. Amethyst owns the mod state and Hikari never keeps
-  a second copy of it.
+  or `nxm://` downloads. Installing into a profile that is already deployed
+  applies it straight away. Amethyst owns the mod state and Hikari never
+  keeps a second copy of it.
 - Stores the library and pins locally; a UI store view shows what you own
   but have not installed.
 - Keeps diagnostics the user can reach: a rotating daemon log, per-game last

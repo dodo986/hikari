@@ -13,6 +13,7 @@ type Fake struct {
 	mu       sync.Mutex
 	games    []Game
 	deployed map[string]string
+	deploys  int
 	signedIn bool
 	// modlist overrides per game key, once the demo profile is edited.
 	modlist map[string][]InstalledMod
@@ -116,8 +117,17 @@ func (f *Fake) Deploy(ctx context.Context, game, profile string, sink Sink) erro
 		return &Error{Kind: KindNotFound, Message: fmt.Sprintf("Amethyst has no handler for '%s'", game)}
 	}
 	f.deployed[game] = profile
+	f.deploys++
 	sink.log(fmt.Sprintf("Deploy complete: %s / %s", game, profile))
 	return nil
+}
+
+// DeployCount reports how many deploys ran, so a test can see that an install
+// applied the profile.
+func (f *Fake) DeployCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.deploys
 }
 
 func (f *Fake) Restore(ctx context.Context, game string, sink Sink) error {
