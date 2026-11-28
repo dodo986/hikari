@@ -3,6 +3,7 @@ import { searchArtwork } from '../daemon/api'
 import { refreshLibrary, rpc } from '../daemon/link'
 import { pickFile } from '../host/bridge'
 import { useT } from '../i18n/t'
+import { coverChoices, type CoverChoice } from '../lib/artwork'
 import { errorMessage } from '../lib/errors'
 import { Dialog, dialogLayoutStyles } from '../components/lithic/Dialog'
 import { pushNotice } from '../components/lithic/notices'
@@ -16,21 +17,12 @@ export interface AddGameDialogProps {
   onClose: () => void
 }
 
-interface Candidate {
-  url: string
-  thumb?: string
-  label?: string
-  description?: string
-  title?: string
-  name?: string
-}
-
 export function AddGameDialog({ open, onClose }: AddGameDialogProps) {
   const t = useT()
   const [title, setTitle] = useState('')
   const [executable, setExecutable] = useState('')
   const [platform, setPlatform] = useState<'linux' | 'windows'>('linux')
-  const [covers, setCovers] = useState<Candidate[]>([])
+  const [covers, setCovers] = useState<CoverChoice[]>([])
   const [cover, setCover] = useState('')
   const [note, setNote] = useState('')
   const [failed, setFailed] = useState(false)
@@ -95,8 +87,9 @@ export function AddGameDialog({ open, onClose }: AddGameDialogProps) {
       ) {
         return
       }
-      setCovers(result.candidates ?? [])
-      setNote(result.candidates?.length ? '' : t('No matching covers found.'))
+      const choices = coverChoices(result.candidates)
+      setCovers(choices)
+      setNote(choices.length ? '' : t('No matching covers found.'))
       setFailed(false)
     } catch (error) {
       if (
@@ -270,18 +263,16 @@ export function AddGameDialog({ open, onClose }: AddGameDialogProps) {
                   gap: '8px',
                 }}
               >
-                {covers.slice(0, 12).map((candidate, index) => {
-                  const selected = cover === candidate.url
-                  const description =
-                    candidate.label || candidate.description || candidate.title || candidate.name
-                  const coverLabel = description
-                    ? t('Select cover: {label}', { label: description })
+                {covers.slice(0, 12).map((choice, index) => {
+                  const selected = cover === choice.url
+                  const coverLabel = choice.label
+                    ? t('Select cover: {label}', { label: choice.label })
                     : t('Select cover {n}', { n: index + 1 })
                   return (
                     <button
-                      key={candidate.url}
+                      key={choice.url}
                       type="button"
-                      onClick={() => setCover(candidate.url)}
+                      onClick={() => setCover(choice.url)}
                       aria-label={coverLabel}
                       aria-pressed={selected}
                       className="l-cut l-rise-enter"
@@ -300,7 +291,7 @@ export function AddGameDialog({ open, onClose }: AddGameDialogProps) {
                       }}
                     >
                       <img
-                        src={candidate.thumb || candidate.url}
+                        src={choice.thumb || choice.url}
                         alt=""
                         loading="lazy"
                         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}

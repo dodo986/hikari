@@ -1,4 +1,5 @@
 import { rpc } from './link'
+import type { ArtworkCandidate } from '../lib/artwork'
 import type {
   Game,
   GameSettings,
@@ -107,7 +108,7 @@ export const cancelInstall = (key: Key) => rpc.call<unknown>('game.install.cance
 export const refreshAll = () => rpc.call<{ ok: boolean }>('library.refresh', {})
 
 export const searchArtwork = (title: string) =>
-  rpc.call<{ candidates: { url: string; thumb?: string }[] }>('artwork.search', { title })
+  rpc.call<{ candidates?: ArtworkCandidate[] }>('artwork.search', { title })
 
 export const secretStatus = (name?: string) =>
   rpc.call<SecretStatusResult>('settings.secretStatus', name ? { name } : {})
