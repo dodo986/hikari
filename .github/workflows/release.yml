@@ -2,16 +2,94 @@ name: release
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.meta.outputs.release }}
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve release target
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+            version="${tag#v}"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          daemon_ver="$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' cmd/hikarid/main.go | head -n1)"
+          web_ver="$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' frontend/web/package.json | head -n1)"
+
+          is_semver() {
+            [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]
+          }
+
+          version=""
+          if is_semver "$daemon_ver" && is_semver "$web_ver"; then
+            version="$(printf '%s\n%s\n' "$daemon_ver" "$web_ver" | sort -V | tail -n1)"
+          elif is_semver "$daemon_ver"; then
+            version="$daemon_ver"
+          elif is_semver "$web_ver"; then
+            version="$web_ver"
+          else
+            echo "skip: no valid release version found (daemon='$daemon_ver' web='$web_ver')"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          tag="v$version"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null || gh release view "$tag" >/dev/null 2>&1; then
+            echo "skip: $tag already exists"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          latest_tag="$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n1)"
+          if [ -n "$latest_tag" ]; then
+            latest_ver="${latest_tag#v}"
+            newest="$(printf '%s\n%s\n' "$latest_ver" "$version" | sort -V | tail -n1)"
+            if [ "$newest" != "$version" ] || [ "$version" = "$latest_ver" ]; then
+              echo "skip: version $version is not newer than $latest_ver"
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          echo "releasing $tag at ${GITHUB_SHA::7}"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   assets:
+    needs: check
+    if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -24,7 +102,7 @@ jobs:
       - name: Window build dependencies
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
       - name: Build tarball and checksum
-        run: scripts/release.sh "${GITHUB_REF_NAME#v}" x86_64
+        run: scripts/release.sh "${{ needs.check.outputs.version }}" x86_64
         shell: bash
       - name: Build AppImage and checksum
         shell: bash
@@ -32,14 +110,15 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/appimagetool.AppImage" \
             https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x "$RUNNER_TEMP/appimagetool.AppImage"
-          APPIMAGETOOL="$RUNNER_TEMP/appimagetool.AppImage" scripts/build-appimage.sh "${GITHUB_REF_NAME#v}" x86_64
+          APPIMAGETOOL="$RUNNER_TEMP/appimagetool.AppImage" scripts/build-appimage.sh "${{ needs.check.outputs.version }}" x86_64
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.AppImage dist/*.sha256 --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.tar.gz dist/*.AppImage dist/*.sha256 --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.AppImage dist/*.sha256 \
-              --title "$GITHUB_REF_NAME" --generate-notes
+            gh release create "$TAG" dist/*.tar.gz dist/*.AppImage dist/*.sha256 \
+              --target "${{ github.sha }}" --title "$TAG" --generate-notes
           fi
