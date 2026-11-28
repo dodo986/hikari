@@ -21,6 +21,10 @@ export interface ModsState {
   log: string[]
   authUrl: string
   error: string
+  // Bumped when a finished job changed what a profile holds. The mods page
+  // fetched its installed list before the job ran, so it watches this and
+  // refetches; otherwise a new mod only appeared after leaving the page.
+  revision: number
 }
 
 export interface DaemonState {
@@ -43,6 +47,7 @@ export interface DaemonState {
   mods: ModsState
   setMods: (patch: Partial<ModsState>) => void
   pushModsLog: (line: string) => void
+  bumpModsRevision: () => void
 }
 
 export const gameKey = (store: string, id: string): string => `${store}/${id}`
@@ -55,7 +60,7 @@ export const useDaemon = create<DaemonState>((set) => ({
   running: {},
   auth: {},
   error: null,
-  mods: { status: null, games: [], account: null, job: null, log: [], authUrl: '', error: '' },
+  mods: { status: null, games: [], account: null, job: null, log: [], authUrl: '', error: '', revision: 0 },
 
   setConnection: (connection) => set({ connection }),
   setGames: (games) => set({ games }),
@@ -68,6 +73,9 @@ export const useDaemon = create<DaemonState>((set) => ({
 
   pushModsLog: (line) =>
     set((state) => ({ mods: { ...state.mods, log: [...state.mods.log, line].slice(-8) } })),
+
+  bumpModsRevision: () =>
+    set((state) => ({ mods: { ...state.mods, revision: state.mods.revision + 1 } })),
 
   // A finished job leaves the list; a failed one stays for the user to dismiss.
   applyProgress: (progress) =>

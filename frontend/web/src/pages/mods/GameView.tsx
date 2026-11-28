@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   modsDeploy,
   modsInstallArchive,
@@ -47,6 +47,7 @@ export function GameView({
 }: GameViewProps) {
   const t = useT()
   const job = useDaemon((state) => state.mods.job)
+  const revision = useDaemon((state) => state.mods.revision)
   const error = useDaemon((state) => state.mods.error)
   const account = useDaemon((state) => state.mods.account)
   const setMods = useDaemon((state) => state.setMods)
@@ -66,8 +67,7 @@ export function GameView({
       })
   }, [game.id, profile, onFailed])
 
-  useEffect(() => {
-    loadInstalled()
+  const loadUpdates = useCallback(() => {
     if (!game.configured) {
       setUpdates(null)
       return
@@ -75,7 +75,23 @@ export function GameView({
     void modsUpdates({ game: game.id, profile })
       .then(setUpdates)
       .catch(() => setUpdates(null))
-  }, [game.id, profile, game.configured, loadInstalled])
+  }, [game.id, profile, game.configured])
+
+  useEffect(() => {
+    loadInstalled()
+    loadUpdates()
+  }, [loadInstalled, loadUpdates])
+
+  // A finished install, removal or update bumps `revision`; the list read above
+  // was from before it, so the page refetches instead of waiting for a remount.
+  // The first render already loads above, so only a later change refetches.
+  const seenRevision = useRef(revision)
+  useEffect(() => {
+    if (seenRevision.current === revision) return
+    seenRevision.current = revision
+    loadInstalled()
+    loadUpdates()
+  }, [revision, loadInstalled, loadUpdates])
 
   const deploy = async () => {
     try {

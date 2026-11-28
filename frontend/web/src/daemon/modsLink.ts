@@ -1,4 +1,5 @@
 import { rpc } from './link'
+import type { RpcClient } from './client'
 import { useDaemon } from './store'
 import { openUrl, pickFolder } from '../host/bridge'
 import { modsAccount, modsConfigure, modsGames, modsStatus } from './mods'
@@ -51,28 +52,39 @@ export async function chooseModsFolder(
   }
 }
 
-/** Returns the unsubscribe, so a remount cannot stack a second handler set. */
-export function startModsLink(): () => void {
+type ModsEvents = Pick<RpcClient, 'on'>
+
+/**
+ * Follows the daemon's mods jobs. A finished one invalidates what a profile page
+ * fetched before it: the installed list and the game's own row are read once on
+ * mount, so without this bump a freshly installed mod only showed up after the
+ * page was left and opened again.
+ *
+ * The client is injectable so a test can drive the events without a socket.
+ * Returns the unsubscribe, so a remount cannot stack a second handler set.
+ */
+export function startModsLink(client: ModsEvents = rpc): () => void {
   const state = useDaemon.getState()
 
   const offs = [
-    rpc.on('mods.progress', (params) => {
+    client.on('mods.progress', (params) => {
       if (params) state.setMods({ job: params as ModsProgress })
     }),
-    rpc.on('mods.log', (params) => {
+    client.on('mods.log', (params) => {
       const event = (params ?? {}) as { line?: string }
       if (event.line) state.pushModsLog(event.line)
     }),
-    rpc.on('mods.auth_url', (params) => {
+    client.on('mods.auth_url', (params) => {
       const event = (params ?? {}) as { url?: string }
       if (!event.url) return
       state.setMods({ authUrl: event.url })
       void openUrl(event.url)
     }),
-    rpc.on('mods.done', (params) => {
+    client.on('mods.done', (params) => {
       const event = (params ?? {}) as ModsDone
       state.setMods({ job: null, authUrl: '', log: [] })
       if (event.ok) {
+        state.bumpModsRevision()
         void refreshMods()
         return
       }
