@@ -3,6 +3,10 @@ set -eu
 
 here="${APPDIR:-$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)}"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
+# Legacy fallback: older copies updated by writing a build here instead of
+# replacing the image, and this ran it. New copies swap the AppImage file itself
+# (scripts/build-appimage.sh names it, the daemon's update replaces it), and a
+# successful swap removes this folder so the new image is what runs.
 payload="$data/hikari/app"
 root="$here"
 if [ -x "$payload/usr/bin/hikarid" ]; then

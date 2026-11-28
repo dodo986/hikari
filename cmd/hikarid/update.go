@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -44,9 +45,38 @@ func appImagePath() string {
 	return ""
 }
 
+// updateInfo is what a client is shown. An AppImage is offered the release whose
+// file would replace it; every other install keeps following the branch.
+func (d *daemon) updateInfo(ctx context.Context) (update.Info, error) {
+	if appImagePath() == "" {
+		return d.updateChecker().Check(ctx, d.version, d.commit)
+	}
+	_, info, err := d.appImageUpdate(ctx)
+	return info, err
+}
+
+// appImageUpdate looks for the release that replaces the running AppImage. The
+// check and the apply share it, so an apply installs the file the check offered.
+func (d *daemon) appImageUpdate(ctx context.Context) (*update.Install, update.Info, error) {
+	info := update.Info{Current: d.version, Commit: d.commit}
+	install, err := d.updateChecker().FindInstaller(ctx, d.version, update.ArchName(runtime.GOARCH))
+	if err != nil {
+		return nil, info, err
+	}
+	if install == nil {
+		return nil, info, nil
+	}
+	info.Latest = install.Version
+	info.Version = install.Version
+	info.Available = true
+	info.URL = install.URL
+	info.Notes = install.Notes
+	return install, info, nil
+}
+
 func (d *daemon) registerUpdate(srv *api.Server) {
 	srv.Register("app.update.check", func(c context.Context, params json.RawMessage) (any, error) {
-		info, err := d.updateChecker().Check(c, d.version, d.commit)
+		info, err := d.updateInfo(c)
 		if err != nil {
 			return nil, api.Errorf(api.CodeNotAvailable, "%s", err)
 		}
@@ -84,6 +114,10 @@ func (d *daemon) applyUpdate(srv *api.Server) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	publish("checking", nil, "")
+	if target := appImagePath(); target != "" {
+		d.applyAppImage(ctx, target, publish, fail)
+		return
+	}
 	info, err := d.updateChecker().Check(ctx, d.version, d.commit)
 	if err != nil {
 		fail(err)
@@ -96,10 +130,6 @@ func (d *daemon) applyUpdate(srv *api.Server) {
 	goTool, err := exec.LookPath("go")
 	if err != nil {
 		fail(fmt.Errorf("updating from source needs the Go toolchain; install go and try again"))
-		return
-	}
-	if appImagePath() != "" {
-		d.installAppPayload(ctx, info, goTool, publish, fail)
 		return
 	}
 	if err := writable(binDir()); err != nil {
@@ -195,109 +225,118 @@ func (d *daemon) applyUpdate(srv *api.Server) {
 	}()
 }
 
-// installAppPayload gives an AppImage its update without rewriting the image: the
-// new build lands beside the data dir and AppRun runs it from there.
-func (d *daemon) installAppPayload(ctx context.Context, info update.Info, goTool string, publish func(string, *float64, string), fail func(error)) {
-	payload := d.appPayloadDir()
-	if err := os.MkdirAll(filepath.Join(payload, "usr", "bin"), 0o755); err != nil {
-		fail(err)
-		return
-	}
-	stage, err := os.MkdirTemp(d.paths.DataDir, "update-*")
+// applyAppImage does what Valen's desktop copy does: it takes the released
+// AppImage, proves it with the release's own sha256, writes it beside the running
+// file and moves it over that file in one rename. Nothing is compiled, so the Go
+// toolchain is not needed to update an AppImage.
+func (d *daemon) applyAppImage(ctx context.Context, target string, publish func(string, *float64, string), fail func(error)) {
+	install, _, err := d.appImageUpdate(ctx)
 	if err != nil {
 		fail(err)
 		return
 	}
-	defer os.RemoveAll(stage)
-	publish("downloading", nil, "")
-	archivePath, sum, err := d.updateChecker().Source(ctx, info, stage, func(int64) {
-		publish("downloading", nil, "")
-	})
-	if err != nil {
+	if install == nil {
+		fail(fmt.Errorf("already up to date"))
+		return
+	}
+	if err := d.replaceAppImage(ctx, install, target, publish); err != nil {
 		fail(err)
 		return
 	}
-	d.log.Info("update source fetched", "commit", info.Latest, "sha256", sum)
-	tree := filepath.Join(stage, "tree")
-	if err := os.MkdirAll(tree, 0o755); err != nil {
-		fail(err)
-		return
-	}
-	if err := archive.ExtractTgz(archivePath, tree); err != nil {
-		fail(err)
-		return
-	}
-	src, err := singleDir(tree)
-	if err != nil {
-		fail(err)
-		return
-	}
-	publish("installing", nil, "")
-	version, err := d.buildInto(ctx, goTool, src, filepath.Join(payload, "usr", "bin"), info)
-	if err != nil {
-		fail(err)
-		return
-	}
-	if !update.VersionAtLeast(version, d.version) {
-		fail(fmt.Errorf("%s holds %s and this build is already %s; nothing to install", info.Latest, version, d.version))
-		return
-	}
-	from := filepath.Join(appDirPath(), "usr", "share", "hikari", "amethyst_filegraph.abi3.so")
-	if fileExists(from) {
-		to := filepath.Join(payload, "usr", "share", "hikari", "amethyst_filegraph.abi3.so")
-		if out, err := runQuiet(ctx, "cp", "-a", from, to); err != nil {
-			fail(fmt.Errorf("copying the file catalog module failed: %s", out))
-			return
-		}
-	}
-	out, err := runQuiet(ctx, filepath.Join(payload, "usr", "bin", "hikarid"), "--version")
-	if err != nil || !strings.Contains(out, shortCommit(info.Latest)) {
-		fail(fmt.Errorf("the new build does not run: %s", strings.TrimSpace(out)))
-		return
-	}
-	if err := os.WriteFile(filepath.Join(payload, "commit"), []byte(info.Sha+"\n"), 0o644); err != nil {
-		fail(err)
-		return
-	}
-	d.log.Info("AppImage payload installed", "commit", info.Latest, "version", version, "path", payload)
-	d.restartAppImage(appImagePath())
+	d.log.Info("AppImage replaced", "version", install.Version, "path", target)
+	d.restartAppImage(target)
 }
 
-// appPayloadDir is where an AppImage keeps the build it updated itself to.
+// replaceAppImage downloads the release's AppImage, checks it and moves it over
+// the file this copy runs from. The new file is written in the same folder under
+// the ".update" name, so the move is a rename on one file system: the AppImage's
+// own name always holds a whole file, the old one or the new one.
+func (d *daemon) replaceAppImage(ctx context.Context, install *update.Install, target string, publish func(string, *float64, string)) error {
+	target, err := resolveAppImage(target)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(target)
+	if err := writable(dir); err != nil {
+		return fmt.Errorf("Hikari cannot write to %s, so it cannot replace itself there", dir)
+	}
+	sha, err := d.updateChecker().Checksum(ctx, install.Sum)
+	if err != nil {
+		return err
+	}
+	next := filepath.Join(dir, "."+filepath.Base(target)+".update")
+	var last float64
+	publish("downloading", percent(0), "")
+	err = d.updateChecker().Download(ctx, install.File, sha, next, func(done int64) {
+		if install.File.Size <= 0 {
+			return
+		}
+		pct := float64(done) * 100 / float64(install.File.Size)
+		if pct-last < 1 {
+			return
+		}
+		last = pct
+		publish("downloading", percent(pct), "")
+	})
+	if err != nil {
+		os.Remove(next)
+		os.Remove(next + ".part")
+		return err
+	}
+	if err := os.Chmod(next, 0o755); err != nil {
+		os.Remove(next)
+		return err
+	}
+	publish("installing", nil, "")
+	if err := os.Rename(next, target); err != nil {
+		os.Remove(next)
+		return fmt.Errorf("moving the new AppImage over %s failed: %w", target, err)
+	}
+	d.pruneLegacyPayload()
+	return nil
+}
+
+// resolveAppImage follows a launcher's symlink and refuses anything that is not a
+// regular file this copy can put a new version in place of.
+func resolveAppImage(path string) (string, error) {
+	if path == "" {
+		return "", fmt.Errorf("Hikari could not find its AppImage")
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", fmt.Errorf("Hikari could not find its AppImage at %s", path)
+	}
+	st, err := os.Stat(resolved)
+	if err != nil || !st.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a file Hikari can replace", resolved)
+	}
+	return resolved, nil
+}
+
+func percent(v float64) *float64 { return &v }
+
+// An older copy kept the build it had updated itself to in this folder and AppRun
+// ran that instead of the image. A release now replaces the image itself, so the
+// shadow copy has to go: left in place it would keep serving the old version.
+func (d *daemon) pruneLegacyPayload() {
+	dir := d.appPayloadDir()
+	if _, err := os.Stat(dir); err != nil {
+		return
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		d.log.Warn("could not remove the old AppImage payload", "path", dir, "err", err)
+		return
+	}
+	d.log.Info("removed the old AppImage payload", "path", dir)
+}
+
+// appPayloadDir is where an AppImage kept the build it updated itself to before
+// it replaced its own file.
 func (d *daemon) appPayloadDir() string {
 	if dir := os.Getenv("HIKARI_APP_PAYLOAD"); dir != "" {
 		return dir
 	}
 	return filepath.Join(filepath.Dir(d.paths.DataDir), "hikari", "app")
-}
-
-func appDirPath() string {
-	for _, key := range []string{"HIKARI_APPIMAGE_DIR", "APPDIR"} {
-		if dir := os.Getenv(key); dir != "" {
-			return dir
-		}
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		return ""
-	}
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved
-	}
-	bin := filepath.Dir(exe)
-	if filepath.Base(bin) != "bin" {
-		return ""
-	}
-	return filepath.Dir(filepath.Dir(bin))
-}
-
-func runQuiet(ctx context.Context, name string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	var out strings.Builder
-	cmd.Stdout = &out
-	cmd.Stderr = &out
-	err := cmd.Run()
-	return out.String(), err
 }
 
 // buildInto compiles both binaries from the fetched tree into dir and reports the
@@ -424,7 +463,7 @@ exec "$2"`
 		cmd = exec.Command("systemd-run", args...)
 	} else {
 		cmd = exec.Command(argv[0], argv[1:]...)
-		cmd.Env = os.Environ()
+		cmd.Env = appImageRestartEnv(os.Environ())
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	}
 	logFile, _ := os.OpenFile(filepath.Join(d.paths.DataDir, "update.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
@@ -454,6 +493,25 @@ func installExecutable(src, dst string) error {
 		return err
 	}
 	return os.Rename(tmp, dst)
+}
+
+// appImageRestartEnv drops the mount variables of the copy that is closing. The
+// new image mounts itself, and a stale APPIMAGE/APPDIR would point the process it
+// starts at a folder that goes away with this one.
+func appImageRestartEnv(env []string) []string {
+	stale := map[string]bool{
+		"APPIMAGE": true, "APPDIR": true, "ARGV0": true, "OWD": true,
+		"HIKARI_APPIMAGE": true, "HIKARI_APPIMAGE_DIR": true,
+	}
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		key, _, _ := strings.Cut(kv, "=")
+		if stale[key] {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
 }
 
 func writable(dir string) error {

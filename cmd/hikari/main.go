@@ -420,6 +420,7 @@ func dispatch(cmd string, args []string) error {
 			Current   string `json:"current"`
 			Commit    string `json:"commit"`
 			Latest    string `json:"latest"`
+			Version   string `json:"version"`
 			Available bool   `json:"available"`
 			Behind    int    `json:"behind"`
 			URL       string `json:"url"`
@@ -432,6 +433,9 @@ func dispatch(cmd string, args []string) error {
 			return c.print(info)
 		}
 		switch {
+		case info.Available && info.Version != "":
+			fmt.Printf("Hikari %s is available (this copy is %s)\n", info.Version, info.Current)
+			fmt.Println(strings.TrimSpace(info.Notes))
 		case info.Available && info.Behind > 0:
 			fmt.Printf("%d commits behind main: %s -> %s\n", info.Behind, localCommit(info.Commit), info.Latest)
 			fmt.Println(strings.TrimSpace(info.Notes))

@@ -78,6 +78,8 @@ Release artifacts (`dist/`):
 ```sh
 scripts/release.sh 0.9.0 x86_64                 # tarball + .sha256
 scripts/build-appimage.sh 0.9.0 x86_64          # AppImage + .sha256 (needs appimagetool)
+scripts/release-cycle.sh 0.9.1 --watch          # bump every version, commit, push main,
+                                                #   let the release workflow publish it
 APPIMAGETOOL=/path/to/appimagetool scripts/build-appimage.sh 0.9.0
 ```
 
@@ -105,6 +107,14 @@ does not match the version argument.
   first, then a `0600` file (`internal/secrets`).
 - **Writes are atomic.** Use `internal/atomicfile` for anything a crash could
   truncate (`state.json`, `settings.toml`, the endpoint, wine manifests).
+- **An AppImage replaces its own file.** Its update asks GitHub Releases for the
+  release's `hikari-v<version>-<arch>.AppImage`, proves it against that release's
+  `.sha256` (`internal/update.FindInstaller`/`Download`), writes it in the
+  AppImage's own folder as `.<name>.update` and renames it over the running file,
+  so the name always holds a whole file. `AppRun`'s
+  `$XDG_DATA_HOME/hikari/app` fallback is the old payload mechanism; a successful
+  swap removes it, and nothing new writes it. Do not reintroduce a build step
+  there: an AppImage update must not need a Go toolchain.
 - **State reads.** `StateStore.Entry` hands out a deep copy of the entry;
   mutate the store through `UpdateEntry`. A previously read entry never
   reflects later writes.

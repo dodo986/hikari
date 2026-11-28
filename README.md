@@ -121,23 +121,31 @@ Every command accepts `--json`. `hikari --help` lists the rest
 
 ## Updates
 
-Hikari checks GitHub for newer releases. When one exists, an **Update
-available: vX.Y.Z** button appears in the sidebar above the library card. It
-downloads the release tarball, verifies its sha256, replaces the binaries and
-the UI, restarts the daemon and reopens the window; if the new daemon fails
-to start, the previous install is restored.
+An AppImage updates itself from GitHub Releases: it finds the release newer than
+the copy that is running, downloads that release's
+`hikari-vX.Y.Z-x86_64.AppImage` beside the current one, verifies it against the
+release's `.sha256`, swaps the file in one rename and reopens the window. No
+compiler is involved, so the AppImage only needs to live in a folder it can
+write to.
 
-An AppImage updates the same way: it downloads the new AppImage next to the
-current one, verifies the checksum, swaps the file and reopens the window.
+Every other install follows the source branch. When `main` has commits the build
+does not, an **Update available** button appears in the sidebar above the
+library card. It downloads that tree, builds it with the local Go toolchain,
+replaces the binaries and the UI, restarts the daemon and reopens the window; if
+the new daemon fails to start, the previous install is restored.
 
 ```sh
 hikari update-check        # current vs. latest release
 hikari update-apply        # the same update from the terminal
 ```
 
-Releases are built with `scripts/release.sh 0.1.1` for the tarball and
-`scripts/build-appimage.sh 0.1.1` for the AppImage; both assets and their
-`.sha256` files go on the GitHub release. The default repository is
+Cut one with `scripts/release-cycle.sh --watch`: it bumps the version in the
+daemon, the web UI, the flake and the PKGBUILD, commits, pushes `main`, and waits
+for `.github/workflows/release.yml` to publish the tarball and the AppImage
+(`--dry-run` shows the version diff without changing anything). The assets are
+built with `scripts/release.sh 0.1.1` for the tarball and
+`scripts/build-appimage.sh 0.1.1` for the AppImage; both and their `.sha256`
+files go on the GitHub release. The default repository is
 `dodo986/hikari`; set
 `HIKARI_UPDATE_REPO=owner/repo` for a fork. Installs that live in a
 read-only prefix (`/usr`) refuse in-place updates and point at the package
