@@ -1,6 +1,6 @@
 # Maintainer: Hikari contributors
 pkgname=hikari
-pkgver=0.9.1
+pkgver=0.9.2
 pkgrel=1
 pkgdesc="Game launcher: daemon, CLI and the React window (legendary, gogdl, nile, steam, umu)"
 arch=('x86_64')
