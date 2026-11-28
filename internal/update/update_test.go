@@ -3,6 +3,7 @@ package update
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -138,5 +139,29 @@ func TestSourceFetchesTheCommitArchive(t *testing.T) {
 	}
 	if filepath.Base(path) != "source-cccc2222.tar.gz" {
 		t.Fatalf("saved as %s", filepath.Base(path))
+	}
+}
+
+// The commits endpoint returns one page (60 entries). A build older than that
+// must not be reported as "behind -1 commits".
+func TestCheckDoesNotReportANegativeCount(t *testing.T) {
+	shas := make([]string, 60)
+	for i := range shas {
+		shas[i] = fmt.Sprintf("%012x", i+1)
+	}
+	server := commitsServer(t, shas)
+	defer server.Close()
+	checker := New("dodo986/hikari")
+	checker.Base = server.URL
+
+	info, err := checker.Check(context.Background(), "0.8.2", "oldbuild")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.Available {
+		t.Fatal("an unknown older commit should offer an update")
+	}
+	if info.Behind < 1 {
+		t.Fatalf("Behind = %d, want a positive lower bound", info.Behind)
 	}
 }

@@ -143,3 +143,30 @@ func TestMigrateBlanksTopLevelValue(t *testing.T) {
 		t.Fatalf("second migrate = %q, %v", replacement, err)
 	}
 }
+
+func TestSetReportsAnUnremovablePlaintextCopy(t *testing.T) {
+	mockKeyring(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "secrets.json")
+	if err := os.WriteFile(path, []byte(`{"steamgriddb":"old"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	probe := filepath.Join(dir, ".write-probe")
+	if f, err := os.OpenFile(probe, os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+		_ = f.Close()
+		_ = os.Remove(probe)
+		t.Skip("directory chmod 0500 does not block writes in this environment")
+	}
+
+	s := New(path)
+	if err := s.Set(SteamGridDB, "new"); err == nil {
+		t.Fatal("a stale plaintext copy must not be silently left behind")
+	}
+	if v, err := keyring.Get(service(), SteamGridDB); err != nil || v != "new" {
+		t.Fatalf("the new key was not stored in the keyring: %q %v", v, err)
+	}
+}

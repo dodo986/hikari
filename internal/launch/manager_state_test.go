@@ -84,3 +84,13 @@ func TestStopDuringPrepareDoesNotStartTheGame(t *testing.T) {
 		t.Fatalf("last run = %+v, want a stopped session", rec)
 	}
 }
+
+func TestLaunchWithoutAnExecutableFailsCleanly(t *testing.T) {
+	m := NewManager(slog.New(slog.DiscardHandler), engine.NewRunner(slog.New(slog.DiscardHandler)))
+	if err := m.Launch(context.Background(), "local", "x", &Plan{}, nil); err == nil {
+		t.Fatal("an empty launch plan must fail instead of panicking")
+	}
+	if err := m.Launch(context.Background(), "local", "x", nil, nil); err == nil {
+		t.Fatal("a nil launch plan must fail instead of panicking")
+	}
+}

@@ -1,8 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Badge } from '../../components/Badge'
-import { Button } from '../../components/Button'
-import { JobPanel } from '../../components/JobPanel'
-import { UpdateBanner } from '../../components/UpdateBanner'
+import { useCallback, useEffect, useId, useState } from 'react'
 import {
   modsDeploy,
   modsInstallArchive,
@@ -17,17 +13,21 @@ import { useDaemon } from '../../daemon/store'
 import type { ModsGame, ModsInstalled, ModUpdate, ModsUpdates } from '../../daemon/types'
 import { pickFile } from '../../host/bridge'
 import { useT } from '../../i18n/t'
-import { middle } from '../../lib/text'
+import { errorMessage } from '../../lib/errors'
+import { JobPanel } from '../../components/JobPanel'
+import { Claim } from '../../components/lithic/Claim'
+import { pushNotice } from '../../components/lithic/notices'
+import { Plaque } from '../../components/lithic/Plaque'
+import { Slab } from '../../components/lithic/Slab'
+import { Tabs } from '../../components/lithic/Tabs'
+import { RowList, Tablet } from '../../components/lithic/Tablet'
 import { BrowseTab } from './BrowseTab'
 import { InstalledTab } from './InstalledTab'
-import styles from './GameView.module.css'
-import { errorMessage } from '../../lib/errors'
 
-interface GameViewProps {
+export interface GameViewProps {
   game: ModsGame
   profile: string
   onProfile: (profile: string) => void
-  onBack: () => void
   onNote: (message: string) => void
   onFailed: (message: string) => void
   onOpenMod: (modId: number, name: string) => void
@@ -39,7 +39,6 @@ export function GameView({
   game,
   profile,
   onProfile,
-  onBack,
   onNote,
   onFailed,
   onOpenMod,
@@ -51,11 +50,12 @@ export function GameView({
   const error = useDaemon((state) => state.mods.error)
   const account = useDaemon((state) => state.mods.account)
   const setMods = useDaemon((state) => state.setMods)
+
+  const tabsId = useId()
   const [tab, setTab] = useState<'installed' | 'browse'>('installed')
   const [installed, setInstalled] = useState<ModsInstalled | null>(null)
   const [updates, setUpdates] = useState<ModsUpdates | null>(null)
   const busy = Boolean(job)
-  const deployLabel = game.deploy_active ? t('Deploy again') : t('Deploy')
 
   const loadInstalled = useCallback(() => {
     void modsInstalled({ game: game.id, profile })
@@ -80,7 +80,7 @@ export function GameView({
   const deploy = async () => {
     try {
       await modsDeploy({ game: game.id, profile })
-      onNote(t('Deploying'))
+      pushNotice({ tone: 'becoming', title: t('Deploying profile'), detail: `${game.name} · ${profile}` })
     } catch (failure) {
       onFailed(errorMessage(failure))
     }
@@ -91,7 +91,7 @@ export function GameView({
     if (!path) return
     try {
       await modsInstallArchive({ game: game.id, profile }, path)
-      onNote(t('Installing'))
+      pushNotice({ tone: 'becoming', title: t('Installing mod archive') })
     } catch (failure) {
       onFailed(errorMessage(failure))
     }
@@ -100,108 +100,154 @@ export function GameView({
   const update = async (row: ModUpdate) => {
     try {
       await modsUpdate({ game: game.id, profile }, row.mod)
-      onNote(`${t('Updating')} ${row.mod}`)
+      pushNotice({ tone: 'becoming', title: `${t('Updating')} ${row.mod}` })
     } catch (failure) {
       onFailed(errorMessage(failure))
     }
   }
 
+  const headerTone = job ? 'becoming' : game.deploy_active ? 'alive' : game.configured ? 'idle' : 'attention'
+
   return (
-    <div className={styles.view}>
-      <header className={styles.bar}>
-        <Button size="small" onClick={onBack}>
-          {`← ${t('Mods')}`}
-        </Button>
-        <span className={styles.crumb}>{middle(`MODS  /  ${game.name.toUpperCase()}`, 44)}</span>
-        <span className={styles.spacer} />
-        <Badge accent={game.deploy_active} muted={!game.deploy_active}>
-          {profile || t('NO PROFILE')}
-        </Badge>
-        {game.deploy_active ? <Badge accent>{t('DEPLOYED')}</Badge> : null}
-        {game.configured ? null : (
-          <Button size="small" onClick={onSetFolder}>
-            {t('Set folder')}
-          </Button>
-        )}
-        <Button size="small" disabled={busy || !game.configured} onClick={() => void archive()}>
-          {t('Install archive')}
-        </Button>
-        {game.deploy_active ? (
-          <Button
-            size="small"
-            disabled={busy}
-            onClick={() =>
-              void modsRestore(game.id).catch((failure: Error) => onFailed(failure.message))
-            }
+    <div style={{ display: 'grid', gap: 'var(--lithic-space-s4)' }}>
+      <Slab
+        tone={headerTone === 'idle' ? undefined : headerTone}
+        title={game.name}
+        subtitle={
+          [
+            game.nexus_domain ? `nexusmods.com/${game.nexus_domain}` : t('No Nexus domain linked'),
+            game.path || t('Folder not set'),
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        }
+        actions={
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--lithic-space-s2)' }}>
+            {game.deploy_active ? (
+              <Claim tone="alive">{t('Deployed')}</Claim>
+            ) : !game.configured ? (
+              <Claim tone="attention">{t('Needs folder')}</Claim>
+            ) : null}
+            <Claim mono>{profile || t('No profile')}</Claim>
+          </div>
+        }
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--lithic-space-s2)' }}>
+          <Plaque
+            kind="gold"
+            icon="build"
+            disabled={busy || !game.configured}
+            onClick={() => void deploy()}
           >
-            {t('Restore')}
-          </Button>
-        ) : null}
-        <Button
-          size="small"
-          variant={game.deploy_active ? 'quiet' : 'primary'}
-          disabled={busy || !game.configured}
-          onClick={() => void deploy()}
-        >
-          {deployLabel}
-        </Button>
-      </header>
-
-      <div className={styles.body}>
-        {updates?.updates.length ? (
-          <UpdateBanner updates={updates.updates} disabled={busy} onUpdate={(row) => void update(row)} />
-        ) : null}
-
-        <div className={styles.tabs}>
-          <Button
-            size="small"
-            variant={tab === 'installed' ? 'primary' : 'quiet'}
-            onClick={() => setTab('installed')}
-          >
-            {`${t('Installed')}  ${installed?.mods.length ?? 0}`}
-          </Button>
-          <Button
-            size="small"
-            variant={tab === 'browse' ? 'primary' : 'quiet'}
-            onClick={() => setTab('browse')}
-          >
-            {t('Browse Nexus')}
-          </Button>
-          <span className={styles.spacer} />
+            {game.deploy_active ? t('Deploy again') : t('Deploy')}
+          </Plaque>
+          <Plaque kind="line" size="small" disabled={busy || !game.configured} onClick={() => void archive()}>
+            {t('Install archive')}
+          </Plaque>
+          {!game.configured ? (
+            <Plaque kind="tonal" size="small" onClick={onSetFolder}>
+              {t('Set folder')}
+            </Plaque>
+          ) : null}
+          {game.deploy_active ? (
+            <Plaque
+              kind="quiet"
+              size="small"
+              disabled={busy}
+              onClick={() => void modsRestore(game.id).catch((failure: Error) => onFailed(failure.message))}
+            >
+              {t('Restore')}
+            </Plaque>
+          ) : null}
           {account?.stored ? (
-            <>
-              <span className={styles.account}>
-                {account.user ? `${t('signed in as')} ${account.user}` : t('signed in')}
-                {account.premium ? `  ·  ${t('premium')}` : ''}
+            <div style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span className="l-type-caption" style={{ color: 'var(--lithic-fg2)' }}>
+                {account.user ? `${t('Nexus')}: ${account.user}` : t('Nexus connected')}
               </span>
-              <Button
+              <Plaque
+                kind="quiet"
                 size="small"
                 onClick={() => {
                   void modsLogout().then(() => {
                     setMods({ account: { stored: false, premium: false } })
-                    refreshMods()
+                    void refreshMods()
                   })
                 }}
               >
                 {t('Sign out')}
-              </Button>
-            </>
+              </Plaque>
+            </div>
           ) : null}
-          <span className={styles.account}>
-            {game.nexus_domain ? `nexusmods.com/${game.nexus_domain}` : t('no Nexus domain for this game')}
-          </span>
         </div>
+      </Slab>
 
-        {job ? <JobPanel /> : null}
-        {error ? (
-          <div className={styles.error} role="alert">
-            <span className={styles.errorText}>{error}</span>
-            <Button size="small" onClick={() => setMods({ error: '' })}>
+      {job ? <JobPanel /> : null}
+
+      {updates?.updates.length ? (
+        <Slab compact tone="attention" title={t('Mod updates available')}>
+          <RowList>
+            {updates.updates.map((row) => (
+              <Tablet
+                key={row.mod}
+                compact
+                tone="attention"
+                title={row.mod}
+                subtitle={`${row.installed_version} -> ${row.latest_version}`}
+                trailing={
+                  <Plaque kind="tonal" size="small" disabled={busy} onClick={() => void update(row)}>
+                    {t('Update')}
+                  </Plaque>
+                }
+              />
+            ))}
+          </RowList>
+        </Slab>
+      ) : null}
+
+      {error ? (
+        <Slab
+          compact
+          tone="failed"
+          title={t('Action failed')}
+          actions={
+            <Plaque kind="quiet" size="small" onClick={() => setMods({ error: '' })}>
               {t('Dismiss')}
-            </Button>
-          </div>
-        ) : null}
+            </Plaque>
+          }
+        >
+          <p className="l-type-body" style={{ margin: 0 }}>
+            {error}
+          </p>
+        </Slab>
+      ) : null}
 
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        idPrefix={tabsId}
+        ariaLabel={t('Mod views')}
+        items={[
+          {
+            id: 'installed',
+            label: t('Installed'),
+            count: installed?.mods.length ?? 0,
+            tabId: `${tabsId}-tab-installed`,
+            panelId: `${tabsId}-panel-installed`,
+          },
+          {
+            id: 'browse',
+            label: t('Browse Nexus'),
+            tabId: `${tabsId}-tab-browse`,
+            panelId: `${tabsId}-panel-browse`,
+          },
+        ]}
+      />
+
+      <div
+        role="tabpanel"
+        id={`${tabsId}-panel-${tab}`}
+        aria-labelledby={`${tabsId}-tab-${tab}`}
+      >
         {tab === 'installed' ? (
           <InstalledTab
             game={game}
@@ -212,11 +258,7 @@ export function GameView({
             onFailed={onFailed}
             onNote={onNote}
             busy={busy}
-            onChangeProfile={() => {
-              const index = game.profiles.indexOf(profile)
-              const next = game.profiles[(index + 1) % game.profiles.length] ?? ''
-              onProfile(next)
-            }}
+            onSelectProfile={onProfile}
           />
         ) : (
           <BrowseTab

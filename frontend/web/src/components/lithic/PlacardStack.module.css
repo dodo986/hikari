@@ -1,0 +1,117 @@
+.stack {
+  position: fixed;
+  inset-block-end: var(--lithic-size-placard-bottom);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: grid;
+  gap: var(--lithic-size-placard-stack-gap);
+  inline-size: min(var(--lithic-size-placard-width-max), calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.placard {
+  --l-cut: var(--lithic-cut-placard);
+  --l-fill: var(--lithic-stone3);
+  --l-stroke: var(--lithic-edge);
+  --l-stroke-width: var(--lithic-size-hairline);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--lithic-space-s3);
+  min-block-size: var(--lithic-size-placard-height);
+  padding-inline-start: var(--lithic-size-placard-inset);
+  padding-inline-end: var(--lithic-size-placard-trailing-inset);
+  padding-block: 8px;
+  overflow: hidden;
+  pointer-events: auto;
+  animation: l-placard-in var(--lithic-motion-placard-in) cubic-bezier(0.22, 1.15, 0.36, 1) backwards;
+  transition: transform var(--lithic-motion-hover-in) var(--lithic-motion-curve);
+}
+
+.placard:hover {
+  transform: translateY(-1px);
+}
+
+.placard[data-tone="failed"] {
+  --l-fill: var(--lithic-mineral-field-failed);
+  --l-stroke: var(--lithic-jasper);
+}
+
+.placard[data-tone="attention"] {
+  --l-fill: var(--lithic-mineral-field-attention);
+  --l-stroke: var(--lithic-amber);
+}
+
+.placard[data-tone="alive"] {
+  --l-fill: var(--lithic-mineral-field-alive);
+  --l-stroke: var(--lithic-jade);
+}
+
+.copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.title {
+  color: var(--lithic-fg);
+}
+
+.detail {
+  color: var(--lithic-fg2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lithic-space-s1);
+  flex: 0 0 auto;
+}
+
+.blade {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  block-size: var(--lithic-size-placard-blade);
+  background: var(--lithic-wash-line);
+}
+
+.bladeFill {
+  height: 100%;
+  background: var(--l-tone-color, var(--lithic-gold));
+  transform-origin: left center;
+  animation: l-placard-drain var(--drain-ms, 5000ms) linear forwards;
+}
+
+:root[dir="rtl"] .bladeFill {
+  transform-origin: right center;
+}
+
+.paused .bladeFill {
+  animation-play-state: paused;
+}
+
+@keyframes l-placard-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--lithic-size-placard-rise)) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes l-placard-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

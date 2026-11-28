@@ -1,0 +1,26 @@
+.folio {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: var(--lithic-space-s3);
+  user-select: none;
+  pointer-events: none;
+  padding-block: var(--lithic-space-s4);
+}
+
+.numeral {
+  font-family: var(--lithic-font-sans);
+  font-weight: 700;
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: -2px;
+  color: var(--lithic-fg3);
+  opacity: 0.22;
+}
+
+.jp {
+  font-family: var(--lithic-font-jp);
+  font-size: 16px;
+  color: var(--lithic-fg3);
+  opacity: 0.4;
+}

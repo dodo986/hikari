@@ -83,7 +83,12 @@ type Ring struct {
 	part  []byte
 }
 
-func NewRing(max int) *Ring { return &Ring{Max: max} }
+func NewRing(max int) *Ring {
+	if max < 0 {
+		max = 0
+	}
+	return &Ring{Max: max}
+}
 
 func (r *Ring) Write(p []byte) (int, error) {
 	r.mu.Lock()

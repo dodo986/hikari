@@ -12,6 +12,10 @@ import (
 	"strings"
 )
 
+// maxArchiveEntryBytes bounds how much of one member is written. A variable
+// rather than a constant so the truncation guard can be tested cheaply.
+var maxArchiveEntryBytes int64 = 512 << 20
+
 func Extract(ctx context.Context, archive, dest string) error {
 	bin := ""
 	for _, cand := range []string{"7zz", "7z"} {
@@ -149,9 +153,14 @@ func ExtractTgz(archiveFile, dest string) error {
 				out.Close()
 				return err
 			}
-			if _, err := io.Copy(out, io.LimitReader(tr, 512<<20)); err != nil {
+			n, err := io.Copy(out, io.LimitReader(tr, maxArchiveEntryBytes))
+			if err != nil {
 				out.Close()
 				return err
+			}
+			if n != hdr.Size {
+				out.Close()
+				return fmt.Errorf("archive entry %s was truncated: got %d bytes, want %d", hdr.Name, n, hdr.Size)
 			}
 			if err := out.Close(); err != nil {
 				return err

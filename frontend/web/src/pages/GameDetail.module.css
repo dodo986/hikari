@@ -1,74 +1,87 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
+.heroSlab {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: var(--lithic-space-s4);
+  align-items: start;
 }
 
-.bar {
+.coverCol {
+  inline-size: 152px;
+}
+
+.infoCol {
+  display: grid;
+  gap: var(--lithic-space-s3);
+  min-width: 0;
+}
+
+.titleRow {
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--lithic-space-s3);
+}
+
+.title {
+  margin: 0;
+  color: var(--lithic-fg);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s3);
-  height: 64px;
-  padding: 0 var(--s5);
-  border-bottom: var(--border) solid var(--line-soft);
-  background: var(--paper);
-}
-
-.crumb {
-  font-size: var(--f-micro);
-  letter-spacing: var(--track-label);
-  color: var(--ink-faint);
-}
-
-.spacer {
-  flex: 1;
-}
-
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
-
-  padding: var(--s5) var(--s5) var(--s7);
-  overflow-y: auto;
-  width: 100%;
-}
-
-.body > * {
-  flex: 0 0 auto;
+  gap: var(--lithic-space-s2);
+  color: var(--lithic-fg2);
 }
 
 .actions {
   display: flex;
-  align-items: center;
-  gap: var(--s3);
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lithic-space-s2);
+  padding-block-start: var(--lithic-space-s1);
 }
 
-.status {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  text-align: end;
+.twoCol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--lithic-space-s4);
+  align-items: start;
 }
 
-.statusLine {
-  font-size: var(--f-small);
-  color: var(--ink-dim);
+.settingsStack {
+  display: grid;
+  gap: var(--lithic-space-s5);
 }
 
-.status[data-crashed='true'] .statusLine {
-  color: var(--alert);
+.logPre {
+  --l-cut: var(--lithic-cut-small);
+  --l-fill: var(--lithic-stone1);
+  --l-stroke: var(--lithic-vein);
+  --l-stroke-width: 1px;
+  margin: 0;
+  padding: 14px;
+  max-block-size: 320px;
+  overflow: auto;
+  color: var(--lithic-fg2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.note {
-  font-size: var(--f-small);
-  color: var(--sun);
+@media (max-width: 920px) {
+  .twoCol {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.error {
-  font-size: var(--f-small);
-  color: var(--sun);
+@media (max-width: 600px) {
+  .heroSlab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .coverCol {
+    max-inline-size: 168px;
+  }
 }

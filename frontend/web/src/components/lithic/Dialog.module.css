@@ -1,0 +1,119 @@
+.dialog {
+  --l-cut: var(--lithic-cut-large);
+  --l-fill: var(--lithic-stone2);
+  --l-stroke: var(--lithic-edge);
+  --l-stroke-width: var(--lithic-size-hairline);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lithic-fg);
+  inline-size: min(var(--lithic-size-dialog-width), calc(100vw - var(--lithic-size-dialog-margin) * 2));
+  max-block-size: calc(100vh - var(--lithic-size-dialog-margin) * 2);
+  overflow: visible;
+  animation: l-dialog-in var(--lithic-motion-dialog-in) cubic-bezier(0.22, 1.14, 0.36, 1) backwards;
+}
+
+.wide {
+  inline-size: min(860px, calc(100vw - var(--lithic-size-dialog-margin) * 2));
+}
+
+.dialog::backdrop {
+  background: var(--lithic-scrim);
+  animation: l-backdrop-in 220ms var(--lithic-motion-out-cubic) backwards;
+}
+
+.surface {
+  --l-cut: var(--lithic-cut-large);
+  --l-fill: var(--lithic-stone2);
+  --l-stroke: var(--lithic-edge);
+  --l-stroke-width: var(--lithic-size-hairline);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-block-size: calc(100vh - var(--lithic-size-dialog-margin) * 2);
+  padding: var(--lithic-size-dialog-padding);
+  gap: var(--lithic-size-dialog-title-gap);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--lithic-space-s4);
+}
+
+.heading {
+  display: grid;
+  gap: var(--lithic-space-s1);
+  min-width: 0;
+}
+
+.kicker {
+  color: var(--lithic-gold-ink);
+}
+
+.title {
+  margin: 0;
+  color: var(--lithic-fg);
+}
+
+.body {
+  overflow-y: auto;
+  min-height: 0;
+  color: var(--lithic-fg2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--lithic-size-dialog-action-gap);
+  padding-block-start: var(--lithic-space-s2);
+}
+
+.draftColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(var(--lithic-size-draft-aside-min), var(--lithic-size-draft-aside-max));
+  gap: var(--lithic-space-s5);
+  align-items: start;
+}
+
+.draftAside {
+  --l-cut: var(--lithic-cut-mid);
+  --l-fill: var(--lithic-stone3);
+  --l-stroke: var(--lithic-vein);
+  --l-stroke-width: var(--lithic-size-hairline);
+  padding: var(--lithic-space-s4);
+  display: grid;
+  gap: var(--lithic-space-s3);
+}
+
+@media (max-width: 720px) {
+  .surface {
+    padding: var(--lithic-space-s4);
+  }
+
+  .draftColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@keyframes l-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--lithic-size-dialog-enter-travel)) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes l-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

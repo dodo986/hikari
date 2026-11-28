@@ -30,6 +30,7 @@ export class RpcClient {
   private reconnectTimer = 0
   private started = false
   private attempts = 0
+  private attemptGen = 0
 
   constructor(
     private readonly open: () => Promise<EndpointConfig>,
@@ -43,6 +44,23 @@ export class RpcClient {
   start(): void {
     if (this.started) return
     this.started = true
+    void this.connect()
+  }
+
+  retry(): void {
+    window.clearTimeout(this.reconnectTimer)
+    this.attemptGen += 1
+    this.backoff = BACKOFF_START_MS
+    this.failAll(new Error('hikarid connection reset'))
+    if (this.socket && this.socket.readyState !== WebSocket.CLOSED) {
+      try {
+        this.socket.close()
+      } catch {
+        // Ignore close error on stale socket.
+      }
+    }
+    this.socket = null
+    this.setState('connecting')
     void this.connect()
   }
 
@@ -75,20 +93,24 @@ export class RpcClient {
   }
 
   private async connect(): Promise<void> {
+    const gen = ++this.attemptGen
     this.started = true
     let endpoint: EndpointConfig
     try {
       endpoint = await this.open()
     } catch {
+      if (gen !== this.attemptGen) return
       this.attempts++
       this.setState('offline')
       this.scheduleReconnect()
       return
     }
+    if (gen !== this.attemptGen) return
     let socket: WebSocket
     try {
       socket = new WebSocket(`${endpoint.url}?token=${encodeURIComponent(endpoint.token)}`)
     } catch {
+      if (gen !== this.attemptGen) return
       // A malformed endpoint must land in the same retry path as a missing one.
       this.attempts++
       this.setState('offline')
@@ -103,7 +125,7 @@ export class RpcClient {
     // A refused handshake reports here first; onclose decides what happens next.
     socket.onerror = () => {}
     socket.onclose = (event: CloseEvent) => {
-      if (this.socket !== socket) return
+      if (this.socket !== socket || gen !== this.attemptGen) return
       this.failAll(new Error('hikarid closed the connection'))
       this.attempts++
       const refused = event?.code === CLOSE_UNAUTHORIZED
@@ -111,7 +133,7 @@ export class RpcClient {
       this.scheduleReconnect()
     }
     socket.onopen = () => {
-      if (this.socket !== socket) {
+      if (this.socket !== socket || gen !== this.attemptGen) {
         socket.close()
         return
       }

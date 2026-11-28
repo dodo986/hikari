@@ -1,0 +1,56 @@
+.strip {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lithic-size-filter-gap);
+}
+
+.chipWrap {
+  --l-cut: var(--lithic-cut-small);
+  display: inline-flex;
+}
+
+.chip {
+  --l-cut: var(--lithic-cut-small);
+  --l-fill: transparent;
+  --l-stroke: var(--lithic-vein);
+  --l-stroke-width: var(--lithic-size-hairline);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lithic-size-filter-count-gap);
+  block-size: var(--lithic-size-filter-height);
+  padding-inline: var(--lithic-size-filter-inset);
+  color: var(--lithic-fg2);
+  font: var(--lithic-type-label-weight) var(--lithic-type-label-size) / var(--lithic-type-label-line)
+    var(--lithic-type-label-family);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--lithic-motion-quick) var(--lithic-motion-curve),
+    transform 140ms var(--lithic-motion-out-cubic);
+}
+
+.chip:hover:not([aria-pressed="true"]) {
+  --l-fill: var(--lithic-wash-hover);
+  --l-stroke: var(--lithic-edge);
+  color: var(--lithic-fg);
+  transform: translate3d(0, -1px, 0);
+}
+
+.chip[aria-pressed="true"] {
+  --l-fill: var(--lithic-sel);
+  --l-stroke: transparent;
+  --l-stroke-width: 0px;
+  color: var(--lithic-on-sel);
+  animation: l-chip-pop 180ms var(--lithic-motion-out-cubic);
+}
+
+.chip:active {
+  transform: translate3d(0, 1px, 0) scale(0.96);
+  transition-duration: var(--lithic-motion-press);
+}
+
+.count {
+  opacity: 0.72;
+}

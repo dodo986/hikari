@@ -413,7 +413,16 @@ func (d *daemon) ensureBackend(c context.Context, srv *api.Server) {
 	go func() {
 		ctx := context.WithoutCancel(c)
 		_, err := d.startModsJob(ctx, srv, "", "setting up", func(job context.Context, sink mods.Sink) (string, error) {
-			return "", d.mods.Setup(job, sink)
+			err := d.mods.Setup(job, sink)
+			if err != nil {
+				// Setup is asynchronous: startModsJob only reports a failure to
+				// *start* the job, so a failed setup has to clear the guard here
+				// or the Mods page stays unavailable until the daemon restarts.
+				d.modsMu.Lock()
+				d.modsSetupTried = false
+				d.modsMu.Unlock()
+			}
+			return "", err
 		})
 		if err != nil {
 			d.log.Warn("mods: cannot start the backend setup", "err", err)
@@ -433,7 +442,15 @@ func (d *daemon) startModsJob(
 		d.modsMu.Unlock()
 		return nil, api.Errorf(api.CodeBusy, "a mods job (%s) is already running", running)
 	}
-	ctx, cancel := context.WithCancel(c)
+	// Mods jobs write to game folders and the staging tree. They must outlive
+	// the RPC connection that started them: net/http cancels the request
+	// context as soon as the window closes or reloads. d.baseCtx lives as long
+	// as the daemon; mods.cancel is the only way to stop a job early.
+	base := d.baseCtx
+	if base == nil {
+		base = context.Background()
+	}
+	ctx, cancel := context.WithCancel(base)
 	job := fmt.Sprintf("mods-%d", time.Now().UnixNano())
 	d.modsJob = phase
 	d.modsCancel = cancel

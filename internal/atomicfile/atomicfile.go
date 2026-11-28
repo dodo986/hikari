@@ -5,7 +5,15 @@ import (
 	"path/filepath"
 )
 
-func Write(path string, data []byte) error { return WriteMode(path, data, 0o644) }
+func Write(path string, data []byte) error {
+	// Keep an existing file's mode: replacing a 0600 settings file with a
+	// 0644 one would silently expose a key a user had deliberately private.
+	mode := os.FileMode(0o644)
+	if st, err := os.Stat(path); err == nil {
+		mode = st.Mode().Perm()
+	}
+	return WriteMode(path, data, mode)
+}
 
 // WriteMode is Write with an explicit permission mode, for files that must stay
 // private such as the local websocket token.

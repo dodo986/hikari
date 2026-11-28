@@ -1,0 +1,81 @@
+.root {
+  display: grid;
+}
+
+.ring {
+  --l-cut: var(--lithic-cut-small);
+  display: flex;
+}
+
+.trigger {
+  --l-cut: var(--lithic-cut-small);
+  --l-fill: transparent;
+  --l-stroke: transparent;
+  --l-stroke-width: 0px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lithic-space-s3);
+  inline-size: 100%;
+  padding-block: var(--lithic-space-s2);
+  padding-inline: var(--lithic-space-s2);
+  color: var(--lithic-fg2);
+  cursor: pointer;
+  text-align: start;
+}
+
+.trigger:hover {
+  --l-fill: var(--lithic-wash-hover);
+  color: var(--lithic-fg);
+}
+
+.left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lithic-space-s2);
+  min-width: 0;
+}
+
+.arrow {
+  color: var(--lithic-fg3);
+  transition: transform 220ms cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.open .arrow {
+  transform: rotate(90deg);
+}
+
+.bodyWrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms var(--lithic-motion-curve),
+    opacity 160ms var(--lithic-motion-curve),
+    visibility 0s linear 220ms;
+}
+
+.open .bodyWrap {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 240ms var(--lithic-motion-out-cubic),
+    opacity 200ms var(--lithic-motion-curve),
+    visibility 0s;
+}
+
+.bodyClip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.body {
+  padding-block-start: var(--lithic-space-s3);
+  padding-inline-start: var(--lithic-space-s4);
+  border-inline-start: 1px solid var(--lithic-vein);
+  margin-inline-start: var(--lithic-space-s2);
+  display: grid;
+  gap: var(--lithic-space-s3);
+}

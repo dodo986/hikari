@@ -49,3 +49,32 @@ func TestInterruptedDownloadIsRejected(t *testing.T) {
 		}
 	}
 }
+
+// A checksum asset is external input; a short digest must produce an error,
+// not panic on a [:12] slice while formatting it.
+type staticTransport struct{}
+
+func (staticTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       readCloser{strings.NewReader("payload")},
+		Header:     http.Header{},
+	}, nil
+}
+
+type readCloser struct{ *strings.Reader }
+
+func (readCloser) Close() error { return nil }
+
+func TestShortChecksumReportsMismatch(t *testing.T) {
+	m := NewForTest(t.TempDir(), t.TempDir(), nil)
+	m.client = &http.Client{Transport: staticTransport{}}
+	rel := Release{Name: "test", download: "https://example.invalid/x.tar.xz", Size: 7}
+	_, err := m.downloadVerified(context.Background(), rel, "abc", nil)
+	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+		t.Fatalf("want a checksum mismatch error, got %v", err)
+	}
+	if abbrevChecksum("abc") != "abc" || abbrevChecksum(strings.Repeat("f", 40)) != strings.Repeat("f", 12)+"…" {
+		t.Fatal("abbrevChecksum did not shorten safely")
+	}
+}

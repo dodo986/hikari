@@ -1,27 +1,29 @@
 import { STORE_MARKS } from '../lib/storeMarks'
-import type { StoreId } from '../lib/storeMarks'
+import { Glyph } from './lithic/Glyph'
 
-interface StoreIconProps {
-  store: StoreId
+export interface StoreIconProps {
+  store: string
   size?: number
+  className?: string
 }
 
-// Each mark carries a different amount of built-in padding, so they are sized
-// to look equal next to each other rather than to share one pixel size.
-const OPTICAL: Record<StoreId, number> = { epic: 30, gog: 34, amazon: 30 }
-
-export function StoreIcon({ store, size }: StoreIconProps) {
-  const px = size ?? OPTICAL[store]
+export function StoreIcon({ store, size = 14, className }: StoreIconProps) {
+  const key = store.toLowerCase()
+  const path = STORE_MARKS[key as keyof typeof STORE_MARKS]
+  if (!path) {
+    return <Glyph name={key === 'steam' ? 'sports_esports' : 'folder_special'} size={size} className={className} />
+  }
   return (
     <svg
       viewBox="0 0 24 24"
-      width={px}
-      height={px}
+      width={size}
+      height={size}
       fill="currentColor"
+      className={className}
       aria-hidden="true"
-      focusable="false"
+      style={{ display: 'block', flexShrink: 0 }}
     >
-      <path d={STORE_MARKS[store]} />
+      <path d={path} />
     </svg>
   )
 }

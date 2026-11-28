@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -467,5 +468,76 @@ func TestModsRepairSaysWhenThereIsNothingToDo(t *testing.T) {
 	}
 	if !strings.Contains(repair.Detail, "redeploy") {
 		t.Fatalf("detail = %q", repair.Detail)
+	}
+}
+
+// The window talks to the daemon over a websocket, and net/http cancels the
+// request context when that connection ends. Mods jobs write to game folders,
+// so they must run from the daemon's context instead of the caller's.
+func TestModsJobSurvivesTheRequestContext(t *testing.T) {
+	d, _, srv := startDaemonServer(t)
+	reqCtx, cancelReq := context.WithCancel(context.Background())
+	started := make(chan struct{})
+	finished := make(chan error, 1)
+	_, err := d.startModsJob(reqCtx, srv, "skyrim_se", "deploy", func(ctx context.Context, _ mods.Sink) (string, error) {
+		close(started)
+		select {
+		case <-ctx.Done():
+			finished <- errors.New("the job was cancelled with the request")
+		case <-time.After(300 * time.Millisecond):
+			finished <- nil
+		}
+		return "", nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	cancelReq()
+	if err := <-finished; err != nil {
+		t.Fatal(err)
+	}
+}
+
+type failingSetupMods struct {
+	*mods.Fake
+	mu    sync.Mutex
+	calls int
+}
+
+func (f *failingSetupMods) Status(context.Context) mods.Status {
+	return mods.Status{Available: false, Reason: "missing packages"}
+}
+
+func (f *failingSetupMods) Setup(context.Context, mods.Sink) error {
+	f.mu.Lock()
+	f.calls++
+	f.mu.Unlock()
+	return errors.New("network blip")
+}
+
+func (f *failingSetupMods) callsMade() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
+}
+
+// Setup is asynchronous, so a failed attempt must clear the "already tried"
+// guard or the Mods page stays unavailable until the daemon is restarted.
+func TestFailedAutomaticModsSetupIsRetried(t *testing.T) {
+	d, client := startDaemon(t)
+	fake := &failingSetupMods{Fake: mods.NewFake()}
+	d.mods = fake
+
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) && fake.callsMade() < 2 {
+		var status mods.Status
+		if err := client.Call("mods.status", nil, &status); err != nil {
+			t.Fatalf("mods.status: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := fake.callsMade(); got < 2 {
+		t.Fatalf("Setup was called %d time(s), want a retry after the failure", got)
 	}
 }

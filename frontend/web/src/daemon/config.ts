@@ -8,12 +8,16 @@ declare global {
 }
 
 export async function resolveEndpoint(): Promise<EndpointConfig> {
+  const injected = window.__HIKARI_DAEMON__
   if (hasEndpointSource()) {
     const endpoint = await liveEndpoint()
     if (!endpoint.url || !endpoint.token) throw new Error('the daemon endpoint is incomplete')
-    return endpoint
+    return {
+      ...endpoint,
+      desktop: endpoint.desktop ?? injected?.desktop,
+      palette: endpoint.palette ?? injected?.palette,
+    }
   }
-  const injected = window.__HIKARI_DAEMON__
   if (injected?.url) return injected
   const response = await fetch('/__daemon.json', {
     cache: 'no-store',

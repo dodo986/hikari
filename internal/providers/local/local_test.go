@@ -64,6 +64,45 @@ func TestAddListRemove(t *testing.T) {
 	}
 }
 
+// Clients disagree on casing: the CLI sends "Windows"/"Linux", the window
+// sends lowercase "windows"/"linux". Both must be accepted and stored with
+// the canonical spelling the rest of the daemon compares against.
+func TestAddAcceptsAnyPlatformCasing(t *testing.T) {
+	dir := t.TempDir()
+	// An unknown extension with no detectable magic, so the chosen platform
+	// (rather than DetectPlatform) decides what gets stored.
+	exe1 := filepath.Join(dir, "game1.bin")
+	if err := os.WriteFile(exe1, []byte("hello"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		given string
+		want  string
+	}{
+		{"linux", "Linux"},
+		{"windows", "Windows"},
+		{"LiNuX", "Linux"},
+		{" WiNdOwS ", "Windows"},
+	}
+	for _, tc := range cases {
+		// Use a fresh registry per case so the duplicate-path check does not
+		// get in the way of testing the platform value.
+		p := New(filepath.Join(t.TempDir(), "reg.json"))
+		g, err := p.Add(Spec{Title: "Case", Executable: exe1, Platform: tc.given})
+		if err != nil {
+			t.Errorf("Add(%q) rejected: %v", tc.given, err)
+			continue
+		}
+		if g.Platform != tc.want {
+			t.Errorf("Add(%q) platform = %q, want %q", tc.given, g.Platform, tc.want)
+		}
+		entry, ok := p.Entry(g.ID)
+		if !ok || entry.Spec.Platform != tc.want {
+			t.Errorf("Add(%q) stored %q (found=%v), want %q", tc.given, entry.Spec.Platform, ok, tc.want)
+		}
+	}
+}
+
 func TestMissingExecutableShowsUninstalled(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "gone")
@@ -175,4 +214,31 @@ func TestArgsSurviveSpaces(t *testing.T) {
 		}
 	}
 	_ = g
+}
+
+func TestLocalRejectsRelativeArtworkAndSymlinkDuplicates(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "game.bin")
+	if err := os.WriteFile(exe, []byte("hello"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	aliasDir := filepath.Join(dir, "alias")
+	if err := os.MkdirAll(aliasDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(aliasDir, "game.bin")
+	if err := os.Symlink(exe, alias); err != nil {
+		t.Fatal(err)
+	}
+	p := New(filepath.Join(t.TempDir(), "reg.json"))
+
+	if _, err := p.Add(Spec{Title: "Relative", Executable: exe, Platform: "Linux", Artwork: "cover.jpg"}); err == nil {
+		t.Fatal("a relative artwork path was accepted")
+	}
+	if _, err := p.Add(Spec{Title: "First", Executable: exe, Platform: "Linux"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Add(Spec{Title: "Alias", Executable: alias, Platform: "Linux"}); err == nil {
+		t.Fatal("the same executable through a symlink was added twice")
+	}
 }

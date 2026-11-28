@@ -88,14 +88,28 @@ func (m *LocalManager) Download(ctx context.Context, tag string, progress func(P
 	}
 	defer os.Remove(archive)
 	dest := m.versionPath(tag)
-	if err := os.RemoveAll(dest); err != nil {
+	// Extract into a staging directory: 7z writes files incrementally, so a
+	// failed or interrupted extraction must not leave a tree that looks
+	// complete to the short-circuit check above on the next attempt.
+	staging := dest + ".extract"
+	if err := os.RemoveAll(staging); err != nil {
 		return err
 	}
-	if err := m.extract(archive, dest); err != nil {
+	if err := m.extract(archive, staging); err != nil {
+		_ = os.RemoveAll(staging)
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(dest, "OptiScaler.dll")); err != nil {
+	if _, err := os.Stat(filepath.Join(staging, "OptiScaler.dll")); err != nil {
+		_ = os.RemoveAll(staging)
 		return fmt.Errorf("release %s extracted without OptiScaler.dll; not an OptiScaler archive?", tag)
+	}
+	if err := os.RemoveAll(dest); err != nil {
+		_ = os.RemoveAll(staging)
+		return err
+	}
+	if err := os.Rename(staging, dest); err != nil {
+		_ = os.RemoveAll(staging)
+		return err
 	}
 	if progress != nil {
 		done := 100.0

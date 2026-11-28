@@ -1,0 +1,74 @@
+.scrollPane {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.inner {
+  display: grid;
+  gap: var(--lithic-space-s5);
+  padding-inline: var(--lithic-size-work-content-inset);
+  padding-block-start: var(--lithic-space-s4);
+  align-content: start;
+}
+
+.splitShell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.splitBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--lithic-size-list-expanded) minmax(0, 1fr);
+}
+
+.splitList {
+  border-inline-end: var(--lithic-size-hairline) solid var(--lithic-wash-line);
+  padding: var(--lithic-space-s4);
+  overflow-y: auto;
+}
+
+.splitWork {
+  padding: var(--lithic-size-work-content-inset);
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: var(--lithic-space-s5);
+}
+
+@media (max-width: 1279px) {
+  .splitBody {
+    grid-template-columns: var(--lithic-size-list-medium) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 759px) {
+  .inner {
+    padding-inline: var(--lithic-space-s4);
+  }
+
+  .splitShell {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+
+  .splitBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .splitList {
+    border-inline-end: 0;
+    border-block-end: var(--lithic-size-hairline) solid var(--lithic-wash-line);
+    overflow: visible;
+  }
+
+  .splitWork {
+    padding: var(--lithic-space-s4);
+    overflow: visible;
+  }
+}

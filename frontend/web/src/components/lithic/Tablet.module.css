@@ -1,0 +1,186 @@
+.list {
+  display: grid;
+  gap: var(--lithic-size-row-list-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groupHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--lithic-space-s2);
+  padding-block-start: var(--lithic-size-group-header-top);
+  padding-block-end: var(--lithic-size-group-header-bottom);
+  padding-inline-start: var(--lithic-size-group-header-left);
+  padding-inline-end: var(--lithic-size-group-header-right);
+  color: var(--lithic-fg3);
+}
+
+.groupCount {
+  color: var(--lithic-fg3);
+}
+
+.ring {
+  --l-cut: var(--lithic-cut-mid);
+  display: flex;
+  inline-size: 100%;
+}
+
+.tablet {
+  --l-cut: var(--lithic-cut-mid);
+  --l-fill: var(--lithic-stone3);
+  --l-stroke: var(--lithic-wash-line);
+  --l-stroke-width: var(--lithic-size-hairline);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--lithic-space-s3);
+  inline-size: 100%;
+  min-block-size: var(--lithic-size-tablet-height);
+  padding-inline-start: var(--lithic-size-tablet-inset-left);
+  padding-inline-end: var(--lithic-size-tablet-inset-right);
+  overflow: hidden;
+  transition:
+    color var(--lithic-motion-quick) var(--lithic-motion-curve),
+    transform 140ms var(--lithic-motion-out-cubic);
+}
+
+.compact {
+  min-block-size: var(--lithic-size-tablet-height-compact);
+}
+
+.interactive:hover {
+  --l-fill: color-mix(in srgb, var(--lithic-stone3) 86%, var(--lithic-fg) 14%);
+  --l-stroke: var(--lithic-edge);
+  transform: translate3d(0, -1px, 0);
+}
+
+.interactive:active {
+  transform: translate3d(0, 1px, 0) scale(0.992);
+  transition-duration: var(--lithic-motion-press);
+}
+
+.selected {
+  --l-fill: var(--lithic-sel);
+  --l-stroke: transparent;
+  --l-stroke-width: 0px;
+  color: var(--lithic-on-sel);
+}
+
+.selected:hover {
+  --l-fill: color-mix(in srgb, var(--lithic-sel) 92%, var(--lithic-fg) 8%);
+}
+
+.primary {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--lithic-size-tablet-mark-gap);
+  padding-block: 8px;
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.staticPrimary {
+  cursor: default;
+}
+
+.primary:focus {
+  outline: none;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  inline-size: var(--lithic-size-tablet-mark);
+  block-size: var(--lithic-size-tablet-mark);
+  color: var(--lithic-fg2);
+  transition: transform 200ms var(--lithic-motion-out-cubic);
+}
+
+.interactive:hover .mark {
+  transform: scale(1.06);
+}
+
+.selected .mark {
+  color: var(--lithic-on-sel);
+}
+
+.copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+  transition: transform 180ms var(--lithic-motion-out-cubic);
+}
+
+.interactive:hover .copy {
+  transform: translateX(2px);
+}
+
+:root[dir="rtl"] .interactive:hover .copy {
+  transform: translateX(-2px);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--lithic-space-s2);
+  min-width: 0;
+}
+
+.title {
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub {
+  color: var(--lithic-fg2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selected .sub {
+  color: var(--lithic-on-sel2);
+}
+
+.trailing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--lithic-space-s2);
+  min-inline-size: var(--lithic-size-tablet-trailing-min);
+  flex: 0 0 auto;
+}
+
+.progressTrack {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  block-size: var(--lithic-size-tablet-progress);
+  background: var(--lithic-wash-line);
+  pointer-events: none;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--l-tone-color, var(--lithic-lapis));
+  transition: width var(--lithic-motion-move) var(--lithic-motion-curve);
+}
+
+.selected .progressFill {
+  background: var(--lithic-on-sel);
+}

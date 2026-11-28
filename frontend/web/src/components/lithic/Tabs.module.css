@@ -1,0 +1,75 @@
+.root {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--lithic-space-s1);
+  border-block-end: var(--lithic-size-tabs-baseline) solid var(--lithic-vein);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.root::-webkit-scrollbar {
+  display: none;
+}
+
+.ring {
+  --l-cut: var(--lithic-cut-small);
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lithic-space-s2);
+  block-size: var(--lithic-size-tabs-height);
+  padding-inline: calc(var(--lithic-size-tabs-label-extra) / 2);
+  border: 0;
+  background: transparent;
+  color: var(--lithic-fg2);
+  font: var(--lithic-type-label-weight) var(--lithic-type-label-size) / var(--lithic-type-label-line)
+    var(--lithic-type-label-family);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--lithic-motion-quick) var(--lithic-motion-curve),
+    background-color var(--lithic-motion-quick) var(--lithic-motion-curve),
+    transform var(--lithic-motion-press) var(--lithic-motion-curve);
+}
+
+.tab:hover:not([aria-selected="true"]):not(:disabled) {
+  color: var(--lithic-fg);
+  background: var(--lithic-wash-hover);
+}
+
+.tab:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--lithic-fg);
+}
+
+.count {
+  color: var(--lithic-fg3);
+}
+
+.blade {
+  position: absolute;
+  inset-block-end: 0;
+  left: 0;
+  block-size: var(--lithic-size-tabs-blade);
+  background: var(--lithic-gold);
+  pointer-events: none;
+  will-change: transform;
+  transition:
+    transform 210ms cubic-bezier(0.22, 1.12, 0.36, 1),
+    inline-size 210ms var(--lithic-motion-out-cubic);
+}
+
+.panel {
+  animation: l-panel-enter 160ms var(--lithic-motion-out-cubic) backwards;
+}

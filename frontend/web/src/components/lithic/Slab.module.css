@@ -1,0 +1,59 @@
+.slab {
+  --l-cut: var(--lithic-cut-mid);
+  --l-fill: var(--lithic-pane-card);
+  --l-stroke: var(--lithic-pane-card-stroke);
+  --l-stroke-width: var(--lithic-size-hairline);
+  padding: var(--lithic-size-slab-inset);
+  display: grid;
+  gap: var(--lithic-size-slab-title-gap);
+}
+
+.toned {
+  --l-fill: var(--l-tone-field, var(--lithic-pane-card));
+  --l-stroke: color-mix(in srgb, var(--l-tone-color, var(--lithic-pane-card-stroke)) 36%, transparent);
+}
+
+.compact {
+  padding: var(--lithic-space-s3) var(--lithic-space-s4);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--lithic-space-s3);
+}
+
+.headingGroup {
+  display: grid;
+  gap: var(--lithic-space-s1);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--lithic-fg);
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--lithic-fg2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lithic-space-s2);
+}
+
+.body {
+  display: grid;
+  gap: var(--lithic-space-s2);
+  min-width: 0;
+}
+
+.below {
+  margin-block-start: var(--lithic-size-slab-below);
+}

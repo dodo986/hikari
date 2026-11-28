@@ -5,10 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
 	"hikari/internal/api"
 	"hikari/internal/config"
 	"hikari/internal/library"
-	"time"
 )
 
 func (d *daemon) registerGame(srv *api.Server) {
@@ -33,6 +37,7 @@ func (d *daemon) registerGame(srv *api.Server) {
 		if err := json.Unmarshal(params, &p); err != nil || p.Store == "" || p.ID == "" || p.Path == "" {
 			return nil, api.Errorf(api.CodeInvalidParams, "params must be {store, id, path, ...}")
 		}
+		p.Path = expandHome(p.Path)
 		inst, prov, err := installerFor(p.Store)
 		if err != nil {
 			return nil, err
@@ -333,4 +338,21 @@ func (d *daemon) registerGame(srv *api.Server) {
 		srv.Publish("library.changed", map[string]any{"store": p.Store, "removed": []string{p.ID}})
 		return map[string]any{"state": "done"}, nil
 	})
+}
+
+// expandHome resolves the "~" the UI uses in its default install path.
+// Providers hand the path to engine arguments, where no shell expands it;
+// without this, games land in a directory literally named "~".
+func expandHome(path string) string {
+	if path != "~" && !strings.HasPrefix(path, "~/") {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	if path == "~" {
+		return home
+	}
+	return filepath.Join(home, strings.TrimPrefix(path, "~/"))
 }

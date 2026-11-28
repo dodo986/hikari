@@ -70,7 +70,12 @@ func (s *Store) Set(name, value string) error {
 		return s.Delete(name)
 	}
 	if err := keyring.Set(service(), name, value); err == nil {
-		s.deleteFileKey(name)
+		if err := s.deleteFileKey(name); err != nil {
+			// The new key is protected, but an old plaintext copy would stay
+			// on disk and Status would still claim the keyring is the only
+			// backend. Report it instead of silently leaving the copy behind.
+			return fmt.Errorf("hikari: the key is in the keyring but its old file copy remains: %w", err)
+		}
 		return nil
 	}
 	if err := s.writeFileKey(name, value); err != nil {

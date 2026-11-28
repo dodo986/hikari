@@ -1,72 +1,59 @@
-import { useState } from 'react'
-import type { CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 import { artUrl } from '../daemon/endpoint'
-import type { Artwork } from '../daemon/types'
+import type { Game } from '../daemon/types'
+import { StoreIcon } from './StoreIcon'
 import styles from './GameArt.module.css'
 
-interface GameArtProps {
-  title: string
-  artwork?: Artwork
-  artworkLocal?: Artwork
-  className?: string
-  style?: CSSProperties
-  showTitle?: boolean
-  role?: 'cover' | 'square'
+export interface GameArtProps {
+  game: Game
+  variant?: 'cover' | 'banner' | 'thumb'
   width?: number
+  className?: string
+  imgClassName?: string
 }
 
-function pick(artwork: Artwork | undefined, local: Artwork | undefined, role: 'cover' | 'square') {
-  const other = role === 'cover' ? 'square' : 'cover'
-  return (
-    local?.[role] ||
-    artwork?.[role] ||
-    local?.[other] ||
-    artwork?.[other] ||
-    ''
-  )
-}
+export function GameArt({ game, variant = 'cover', width = 420, className, imgClassName }: GameArtProps) {
+  const [failed, setFailed] = useState(false)
+  const raw =
+    game.artwork_local?.cover ??
+    game.artwork_local?.square ??
+    game.artwork?.cover ??
+    game.artwork?.square
+  const src = artUrl(raw, width)
 
-export function GameArt({
-  title,
-  artwork,
-  artworkLocal,
-  className,
-  style,
-  showTitle = true,
-  role = 'square',
-  width = 260,
-}: GameArtProps) {
-  const [loaded, setLoaded] = useState(false)
-  const [wide, setWide] = useState(false)
-  const requested =
-    typeof window === 'undefined' ? 0 : Math.round(width * Math.min(2, window.devicePixelRatio || 1))
-  const source = artUrl(pick(artwork, artworkLocal, role), requested)
-  const logo = artUrl(artworkLocal?.logo ?? artwork?.logo)
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
 
   return (
-    <div className={[styles.frame, className].filter(Boolean).join(' ')} style={style}>
-      <div className={styles.placeholder} data-testid="art-placeholder" style={{ opacity: loaded ? 0 : 1 }}>
-        <span className={styles.initial} style={{ fontSize: 'min(64px, 3rem)' }}>
-          {(title || '?').charAt(0).toUpperCase()}
-        </span>
-        {showTitle && title ? <span className={styles.placeholderTitle}>{title}</span> : null}
+    <div className={['l-cut', styles.frame, styles[variant], className ?? ''].filter(Boolean).join(' ')}>
+      <div className={styles.media}>
+        {src && !failed ? (
+          <img
+            src={src}
+            alt={variant === 'thumb' ? '' : game.title}
+            loading="lazy"
+            onError={() => setFailed(true)}
+            className={[styles.img, imgClassName ?? ''].filter(Boolean).join(' ')}
+          />
+        ) : (
+          <div className={['l-hatch', styles.fallback].join(' ')}>
+            {variant === 'thumb' ? (
+              <StoreIcon store={game.store} size={16} />
+            ) : (
+              <>
+                <div className={styles.fallbackHead}>
+                  <StoreIcon store={game.store} size={15} />
+                  <span className="l-type-mono-sm l-spaced-caps">{game.store}</span>
+                </div>
+                <span className={['l-type-title', styles.fallbackTitle].join(' ')}>{game.title}</span>
+              </>
+            )}
+          </div>
+        )}
       </div>
-      {source ? (
-        <img
-          className={[styles.image, wide ? styles.wide : '', loaded ? styles.shown : ''].join(' ')}
-          src={source}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onLoad={(event) => {
-            const image = event.currentTarget
-            setWide(image.naturalWidth / Math.max(1, image.naturalHeight) > 2.6)
-            setLoaded(true)
-          }}
-          onError={() => setLoaded(false)}
-        />
-      ) : null}
-      {loaded && logo ? <img className={styles.logo} src={logo} alt="" /> : null}
+      <span className={styles.tickTl} aria-hidden="true" />
+      <span className={styles.tickBr} aria-hidden="true" />
     </div>
   )
 }

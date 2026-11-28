@@ -1,6 +1,10 @@
+import { existsSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
 
 const RUNTIME = process.env.HIKARI_E2E_RUNTIME ?? '/tmp/hikari-e2e'
+const SYSTEM_CHROMIUM = '/usr/bin/chromium'
+const executablePath =
+  process.env.HIKARI_CHROMIUM ?? (existsSync(SYSTEM_CHROMIUM) ? SYSTEM_CHROMIUM : undefined)
 
 export default defineConfig({
   testDir: './e2e',
@@ -14,8 +18,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     launchOptions: {
-      // No downloaded browsers here: the system Chromium drives the tests.
-      executablePath: process.env.HIKARI_CHROMIUM ?? '/usr/bin/chromium',
+      ...(executablePath ? { executablePath } : {}),
       args: ['--no-sandbox'],
     },
   },

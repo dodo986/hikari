@@ -1,69 +1,120 @@
 .frame {
+  --l-cut: var(--lithic-cut-mid);
+  --l-fill: var(--lithic-stone3);
+  --l-stroke: var(--lithic-vein);
+  --l-stroke-width: var(--lithic-size-hairline);
   position: relative;
   overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--paper-lift);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+  inline-size: 100%;
+  background: var(--lithic-stone3);
 }
 
-.image {
-  position: absolute;
-  inset: 0;
+.cover {
+  aspect-ratio: 3 / 4;
+}
+
+.banner {
+  aspect-ratio: 16 / 9;
+}
+
+.thumb {
+  aspect-ratio: 1 / 1;
+}
+
+.media {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 18%;
-  display: block;
-  opacity: 0;
-  transition: opacity var(--swap) var(--ease);
+  transition: transform var(--lithic-motion-move) var(--lithic-motion-curve);
 }
 
-.shown {
-  opacity: 1;
+.fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  align-content: space-between;
+  padding: var(--lithic-space-s3);
+  color: var(--lithic-fg2);
+  background-color: var(--lithic-stone3);
 }
 
-.wide {
-  object-fit: contain;
-  object-position: center;
+.thumb .fallback {
+  padding: 6px;
+  place-items: center;
 }
 
-.placeholder {
-  position: absolute;
-  inset: 0;
+.fallbackHead {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: var(--s2);
-  padding: var(--s3);
-  background: linear-gradient(180deg, var(--tint-16), var(--paper-lift));
-  text-align: center;
+  justify-content: space-between;
+  gap: var(--lithic-space-s2);
+  color: var(--lithic-fg3);
 }
 
-.initial {
-  font-family: var(--font-display);
-  font-weight: 500;
-  color: var(--ink-faint);
-  line-height: 1;
-}
-
-.placeholderTitle {
-  font-size: var(--f-small);
-  color: var(--ink-dim);
+.fallbackTitle {
+  color: var(--lithic-fg);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
 }
 
-.logo {
+.tickTl,
+.tickBr {
   position: absolute;
-  inset-inline-start: var(--s3);
-  bottom: var(--s3);
-  max-width: calc(100% - var(--s6));
-  max-height: 34%;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 8px rgb(0 0 0 / 60%));
+  inline-size: 10px;
+  block-size: 10px;
+  pointer-events: none;
+  opacity: 0.45;
+  z-index: 1;
+  display: none;
+  transition:
+    transform 200ms var(--lithic-motion-out-cubic),
+    opacity 200ms var(--lithic-motion-curve),
+    border-color 200ms var(--lithic-motion-curve);
+}
+
+:root[data-l-design="lithic"] .cover .tickTl,
+:root[data-l-design="lithic"] .cover .tickBr,
+:root[data-l-design="lithic"] .banner .tickTl,
+:root[data-l-design="lithic"] .banner .tickBr {
+  display: block;
+}
+
+.tickTl {
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  border-block-start: 1px solid var(--lithic-fg3);
+  border-inline-start: 1px solid var(--lithic-fg3);
+}
+
+.tickBr {
+  inset-block-end: 8px;
+  inset-inline-end: 8px;
+  border-block-end: 1px solid var(--lithic-fg3);
+  border-inline-end: 1px solid var(--lithic-fg3);
+}
+
+:global(a:hover) .tickTl,
+.frame:hover .tickTl {
+  opacity: 0.95;
+  transform: translate3d(2px, 2px, 0);
+  border-color: var(--lithic-gold);
+}
+
+:global(a:hover) .tickBr,
+.frame:hover .tickBr {
+  opacity: 0.95;
+  transform: translate3d(-2px, -2px, 0);
+  border-color: var(--lithic-gold);
 }

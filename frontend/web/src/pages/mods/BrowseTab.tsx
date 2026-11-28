@@ -1,42 +1,42 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Badge } from '../../components/Badge'
-import { Button } from '../../components/Button'
-import { Panel } from '../../components/Panel'
-import { TextInput } from '../../components/TextInput'
 import { modsBrowse, modsLogin } from '../../daemon/mods'
 import { useDaemon } from '../../daemon/store'
 import type { Mod, ModsBrowse, ModsGame } from '../../daemon/types'
 import { useT } from '../../i18n/t'
-import { compact, day } from '../../lib/format'
-import styles from './BrowseTab.module.css'
 import { errorMessage } from '../../lib/errors'
+import { compact, day } from '../../lib/format'
+import { Claim } from '../../components/lithic/Claim'
+import { Plaque } from '../../components/lithic/Plaque'
+import { Segmented } from '../../components/lithic/Segmented'
+import { Slab } from '../../components/lithic/Slab'
+import { SearchField } from '../../components/lithic/TextField'
 
-interface BrowseTabProps {
+export interface BrowseTabProps {
   game: ModsGame
   onOpenMod: (mod: Mod) => void
   onApiKey: () => void
   onFailed: (message: string) => void
 }
 
-const SORTS: { key: string; label: string }[] = [
-  { key: 'created', label: 'New' },
-  { key: 'updated', label: 'Updated' },
-  { key: 'downloads', label: 'Popular' },
-  { key: 'endorsements', label: 'Endorsed' },
-]
+const SORTS = [
+  { value: 'created', label: 'New' },
+  { value: 'updated', label: 'Updated' },
+  { value: 'downloads', label: 'Popular' },
+  { value: 'endorsements', label: 'Endorsed' },
+] as const
+
+type SortKey = (typeof SORTS)[number]['value']
 
 export function BrowseTab({ game, onOpenMod, onApiKey, onFailed }: BrowseTabProps) {
   const t = useT()
   const account = useDaemon((state) => state.mods.account)
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState('downloads')
+  const [sort, setSort] = useState<SortKey>('downloads')
   const [result, setResult] = useState<ModsBrowse | null>(null)
   const [searching, setSearching] = useState(false)
 
-  // Query and sort travel as arguments; reading them from state made every
-  // keystroke a new callback and fired a request per character.
   const search = useCallback(
-    async (page: number, replace: boolean, terms: string, order: string) => {
+    async (page: number, replace: boolean, terms: string, order: SortKey) => {
       setSearching(true)
       try {
         const reply = await modsBrowse(game.id, terms, order, page)
@@ -68,103 +68,169 @@ export function BrowseTab({ game, onOpenMod, onApiKey, onFailed }: BrowseTabProp
 
   if (!account.stored) {
     return (
-      <Panel title={t('Sign in to Nexus')} note={t('Your browser opens Nexus; approving there is the whole login.')}>
-        <div className={styles.signIn}>
-          <span className={styles.spacer} />
-          <Button size="small" onClick={onApiKey}>
-            {t('Use an API key')}
-          </Button>
-          <Button size="small" variant="primary" onClick={() => void modsLogin()}>
-            {t('Sign in')}
-          </Button>
-        </div>
-      </Panel>
+      <Slab
+        title={t('Sign in to Nexus')}
+        subtitle={t('Browser SSO authorizes the session automatically, or paste a personal API key.')}
+        actions={
+          <div style={{ display: 'flex', gap: 'var(--lithic-space-s2)' }}>
+            <Plaque kind="line" size="small" onClick={onApiKey}>
+              {t('Use API key')}
+            </Plaque>
+            <Plaque kind="gold" size="small" onClick={() => void modsLogin()}>
+              {t('Sign in')}
+            </Plaque>
+          </div>
+        }
+      />
     )
   }
 
   return (
-    <div className={styles.pane}>
-      <div className={styles.searchRow}>
-        <TextInput
-          label={t('Search Nexus')}
-          value={query}
-          onValue={setQuery}
-          placeholder={t('Search Nexus, or leave empty for the most downloaded')}
-          className={styles.field}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') void search(0, true, query, sort)
-          }}
-        />
-        <Button size="small" busy={searching} onClick={() => void search(0, true, query, sort)}>
-          {t('Search')}
-        </Button>
-      </div>
+    <div style={{ display: 'grid', gap: 'var(--lithic-space-s4)' }}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void search(0, true, query, sort)
+        }}
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 'var(--lithic-space-s3)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--lithic-space-s2)' }}>
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder={t('Search Nexus...')}
+            ariaLabel={t('Search Nexus')}
+          />
+          <Plaque type="submit" kind="tonal" size="small" busy={searching}>
+            {t('Search')}
+          </Plaque>
+        </div>
 
-      <div className={styles.sortRow}>
-        {SORTS.map((entry) => (
-          <button
-            key={entry.key}
-            type="button"
-            className={styles.chip}
-            data-on={sort === entry.key}
-            onClick={() => {
-              setSort(entry.key)
-              void search(0, true, query, entry.key)
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--lithic-space-s3)' }}>
+          <Segmented
+            ariaLabel={t('Nexus sort order')}
+            value={sort}
+            options={SORTS.map((s) => ({ value: s.value, label: t(s.label) }))}
+            onChange={(next) => {
+              setSort(next)
+              void search(0, true, query, next)
             }}
-          >
-            {t(entry.label)}
-          </button>
-        ))}
-        <span className={styles.spacer} />
-        {result ? <span className={styles.count}>{`${result.results.length} ${t('mods')}`}</span> : null}
-      </div>
+          />
+          {result ? (
+            <span className="l-type-mono l-numeric" style={{ color: 'var(--lithic-fg3)' }}>
+              {`${result.results.length} ${t('mods')}`}
+            </span>
+          ) : null}
+        </div>
+      </form>
 
-      <div className={styles.grid}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+          gap: 'var(--lithic-space-s3)',
+        }}
+      >
         {(result?.results ?? []).map((mod) => (
-          <button type="button" className={styles.card} key={mod.mod_id} onClick={() => onOpenMod(mod)}>
-            <span className={styles.cover}>
-              <span className={styles.letter}>{mod.name.slice(0, 1)}</span>
-              {mod.picture_url ? (
-                <img className={styles.picture} src={mod.picture_url} alt="" loading="lazy" />
-              ) : null}
-              {mod.adult ? (
-                <span className={styles.adult}>
-                  <Badge danger>{t('ADULT')}</Badge>
+          <div key={mod.mod_id} className="l-focus-ring" style={{ ['--l-cut' as string]: 'var(--lithic-cut-mid)' }}>
+            <button
+              type="button"
+              onClick={() => onOpenMod(mod)}
+              className="l-cut"
+              style={{
+                ['--l-cut' as string]: 'var(--lithic-cut-mid)',
+                ['--l-fill' as string]: 'var(--lithic-pane-card)',
+                ['--l-stroke' as string]: 'var(--lithic-pane-card-stroke)',
+                ['--l-stroke-width' as string]: 'var(--lithic-size-hairline)',
+                display: 'grid',
+                gridTemplateRows: 'auto 1fr',
+                textAlign: 'start',
+                inlineSize: '100%',
+                blockSize: '100%',
+                padding: 0,
+                cursor: 'pointer',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  position: 'relative',
+                  aspectRatio: '16 / 9',
+                  background: 'var(--lithic-stone3)',
+                  overflow: 'hidden',
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                {mod.picture_url ? (
+                  <img
+                    src={mod.picture_url}
+                    alt=""
+                    loading="lazy"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                ) : (
+                  <span className="l-type-section" style={{ color: 'var(--lithic-fg3)' }}>
+                    {mod.name.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <div style={{ display: 'grid', gap: '6px', padding: '12px 14px', alignContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                  <span className="l-type-title" style={{ color: 'var(--lithic-fg)' }}>
+                    {mod.name}
+                  </span>
+                  {mod.adult ? <Claim tone="failed">{t('Adult')}</Claim> : null}
+                </div>
+                <span className="l-type-caption" style={{ color: 'var(--lithic-fg2)' }}>
+                  {[
+                    mod.author || t('Unknown author'),
+                    mod.updated ? day(mod.updated) : mod.created ? day(mod.created) : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
-              ) : null}
-            </span>
-            <span className={styles.text}>
-              <span className={styles.name}>{mod.name}</span>
-              <span className={styles.meta}>
-                {[mod.author || t('unknown author'), mod.category].filter(Boolean).join('  ·  ')}
-              </span>
-              <span className={styles.meta}>
-                {mod.updated ? `${t('updated')} ${day(mod.updated)}` : mod.created ? `${t('added')} ${day(mod.created)}` : ''}
-              </span>
-              <span className={styles.summary}>{mod.summary}</span>
-              <span className={styles.stats}>
-                {[
-                  mod.version,
-                  `${compact(mod.downloads)} ${t('downloads')}`,
-                  `${compact(mod.endorsements)} ${t('endorsements')}`,
-                ]
-                  .filter(Boolean)
-                  .join('  ·  ')}
-              </span>
-            </span>
-          </button>
+                {mod.summary ? (
+                  <span
+                    className="l-type-detail"
+                    style={{
+                      color: 'var(--lithic-fg3)',
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {mod.summary}
+                  </span>
+                ) : null}
+                <span className="l-type-mono-sm l-numeric" style={{ color: 'var(--lithic-fg3)' }}>
+                  {[mod.version, `${compact(mod.downloads)} ↓`, `${compact(mod.endorsements)} ♥`]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </div>
+            </button>
+          </div>
         ))}
       </div>
 
       {result?.more && result.results.length > 0 ? (
-        <div className={styles.more}>
-          <Button
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <Plaque
+            kind="line"
             size="small"
-            disabled={searching}
+            busy={searching}
             onClick={() => void search(result.page + 1, false, query, sort)}
           >
             {t('Load more')}
-          </Button>
+          </Plaque>
         </div>
       ) : null}
     </div>

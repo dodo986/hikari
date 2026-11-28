@@ -1,4 +1,5 @@
 export type PageName =
+  | 'now'
   | 'library'
   | 'store'
   | 'mods'
@@ -15,7 +16,7 @@ export interface Route {
   game?: string
 }
 
-const PAGES: PageName[] = ['library', 'store', 'mods', 'downloads', 'accounts', 'settings', 'about']
+const PAGES: PageName[] = ['now', 'library', 'store', 'mods', 'downloads', 'accounts', 'settings', 'about']
 
 // A pasted hash can carry a broken escape; it must not blank the window.
 const decode = (value: string): string => {
@@ -32,7 +33,7 @@ export function parseRoute(hash: string): Route {
   if (head === 'game' && store && id) return { page: 'game', store, id: decode(id) }
   if (head === 'mods' && store) return { page: 'mods', game: decode(store) }
   const page = PAGES.find((name) => name === head)
-  return { page: page ?? 'library' }
+  return { page: page ?? 'now' }
 }
 
 export function href(route: Route): string {

@@ -116,7 +116,7 @@ func (b *Bridge) prepare() {
 			if b.source == "" {
 				b.source = filepath.Join(backendRoot(b.root), backend.Src)
 			}
-			b.filegraph = firstFilegraph(b.root, b.filegraph)
+			b.filegraph = firstFilegraph(b.root, b.filegraph, b.source)
 			migrateState(b.root, b.home, b.log)
 		}
 	}
@@ -164,14 +164,14 @@ func filegraphDirs(root, source string) []string {
 }
 
 // firstFilegraph picks the first native module on hand, keeping a configured one.
-func firstFilegraph(root, configured string) string {
+func firstFilegraph(root, configured, source string) string {
 	if configured != "" && isFile(configured) {
 		return configured
 	}
 	if env := os.Getenv("HIKARI_FILEGRAPH"); env != "" && isFile(env) {
 		return env
 	}
-	for _, dir := range filegraphDirs(root, "") {
+	for _, dir := range filegraphDirs(root, source) {
 		for _, name := range filegraphNames {
 			if path := filepath.Join(dir, name); isFile(path) {
 				return path

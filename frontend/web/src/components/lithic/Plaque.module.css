@@ -1,0 +1,181 @@
+.ring {
+  --l-cut: var(--lithic-cut-mid);
+  display: inline-flex;
+  vertical-align: middle;
+  flex: 0 0 auto;
+}
+
+.small {
+  --l-cut: var(--lithic-cut-small);
+}
+
+.fullWidth {
+  display: flex;
+  width: 100%;
+}
+
+.plaque {
+  --l-fill: transparent;
+  --l-stroke: transparent;
+  --l-stroke-width: 0px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lithic-size-plaque-gap);
+  min-block-size: var(--lithic-size-plaque-height);
+  padding-inline: var(--lithic-size-plaque-inset);
+  color: var(--lithic-fg);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    color var(--lithic-motion-quick) var(--lithic-motion-curve),
+    opacity var(--lithic-motion-quick) var(--lithic-motion-curve),
+    transform 140ms var(--lithic-motion-out-cubic);
+}
+
+.fullWidth > .plaque {
+  width: 100%;
+}
+
+.small > .plaque {
+  gap: var(--lithic-size-plaque-gap-small);
+  min-block-size: var(--lithic-size-plaque-height-small);
+  padding-inline: var(--lithic-size-plaque-inset-small);
+}
+
+.iconOnly > .plaque {
+  inline-size: var(--lithic-size-icon-plaque);
+  block-size: var(--lithic-size-icon-plaque);
+  min-block-size: var(--lithic-size-icon-plaque);
+  padding-inline: 0;
+}
+
+.iconOnly.small > .plaque {
+  inline-size: var(--lithic-size-icon-plaque-small);
+  block-size: var(--lithic-size-icon-plaque-small);
+  min-block-size: var(--lithic-size-icon-plaque-small);
+}
+
+.inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  transition: transform var(--lithic-motion-press) var(--lithic-motion-curve);
+}
+
+.inner :global(.l-glyph) {
+  transition: transform 160ms var(--lithic-motion-out-cubic);
+}
+
+.label {
+  font: var(--lithic-type-label-weight) var(--lithic-type-label-size) / var(--lithic-type-label-line)
+    var(--lithic-type-label-family);
+}
+
+.plaque:hover:not(:disabled):not([aria-disabled="true"]) {
+  transform: translate3d(0, -1px, 0);
+}
+
+.plaque:hover:not(:disabled):not([aria-disabled="true"]) .inner :global(.l-glyph) {
+  transform: scale(1.08);
+}
+
+.plaque:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translate3d(0, var(--lithic-size-control-press-sink), 0) scale(0.985);
+  transition-duration: var(--lithic-motion-press);
+}
+
+.plaque:active:not(:disabled):not([aria-disabled="true"]) .inner {
+  transform: none;
+}
+
+.plaque:disabled,
+.plaque[aria-disabled="true"] {
+  opacity: var(--lithic-alpha-disabled);
+  cursor: default;
+}
+
+/* Plaque kinds */
+.gold {
+  --l-fill: var(--lithic-gold);
+  --l-stroke: transparent;
+  --l-stroke-width: 0px;
+  color: var(--lithic-on-gold);
+}
+
+.gold:hover:not(:disabled):not([aria-disabled="true"]) {
+  --l-fill: color-mix(in srgb, var(--lithic-gold) 90%, var(--lithic-fg) 10%);
+}
+
+.line {
+  --l-fill: transparent;
+  --l-stroke: var(--lithic-vein);
+  --l-stroke-width: var(--lithic-size-hairline);
+  color: var(--lithic-fg);
+}
+
+.line:hover:not(:disabled):not([aria-disabled="true"]) {
+  --l-fill: var(--lithic-wash-hover);
+  --l-stroke: var(--lithic-edge);
+}
+
+.quiet {
+  --l-fill: transparent;
+  --l-stroke: transparent;
+  --l-stroke-width: 0px;
+  color: var(--lithic-fg2);
+}
+
+.quiet:hover:not(:disabled):not([aria-disabled="true"]) {
+  --l-fill: var(--lithic-wash-hover);
+  color: var(--lithic-fg);
+}
+
+.tonal {
+  --l-fill: var(--l-tone-field, var(--lithic-container));
+  --l-stroke: color-mix(in srgb, var(--l-tone-color, var(--lithic-gold)) 28%, transparent);
+  --l-stroke-width: var(--lithic-size-hairline);
+  color: var(--lithic-fg);
+}
+
+.tonal:hover:not(:disabled):not([aria-disabled="true"]) {
+  --l-fill: color-mix(in srgb, var(--l-tone-field, var(--lithic-container)) 88%, var(--lithic-fg) 12%);
+  --l-stroke: var(--l-tone-color, var(--lithic-gold));
+}
+
+.on {
+  --l-fill: var(--lithic-sel);
+  --l-stroke: transparent;
+  --l-stroke-width: 0px;
+  color: var(--lithic-on-sel);
+}
+
+.on:hover:not(:disabled):not([aria-disabled="true"]) {
+  --l-fill: color-mix(in srgb, var(--lithic-sel) 90%, var(--lithic-fg) 10%);
+}
+
+.danger {
+  --l-fill: var(--lithic-jasper);
+  --l-stroke: transparent;
+  --l-stroke-width: 0px;
+  color: var(--lithic-jasper-ink);
+}
+
+.danger:hover:not(:disabled):not([aria-disabled="true"]) {
+  --l-fill: color-mix(in srgb, var(--lithic-jasper) 88%, var(--lithic-fg) 12%);
+}
+
+.dangerLine {
+  --l-fill: transparent;
+  --l-stroke: color-mix(in srgb, var(--lithic-jasper) 55%, transparent);
+  --l-stroke-width: var(--lithic-size-hairline);
+  color: var(--lithic-jasper);
+}
+
+.dangerLine:hover:not(:disabled):not([aria-disabled="true"]) {
+  --l-fill: color-mix(in srgb, var(--lithic-jasper) 12%, transparent);
+  --l-stroke: var(--lithic-jasper);
+}

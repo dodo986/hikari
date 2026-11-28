@@ -1,27 +1,28 @@
 import { useEffect, useState } from 'react'
-import { Button } from './Button'
-import { Panel } from './Panel'
 import { report, tailLog } from '../daemon/api'
 import { useDaemon } from '../daemon/store'
 import { useT } from '../i18n/t'
-import { middle } from '../lib/text'
-import styles from './DiagnosticsPanel.module.css'
 import { errorMessage } from '../lib/errors'
+import { middle } from '../lib/text'
+import { pushNotice } from './lithic/notices'
+import { Plaque } from './lithic/Plaque'
+import { Slab } from './lithic/Slab'
 
 export function DiagnosticsPanel() {
   const t = useT()
   const [lines, setLines] = useState<string[]>([])
   const [path, setPath] = useState('')
-  const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
   const connection = useDaemon((state) => state.connection)
 
   const load = async () => {
+    setError('')
     try {
       const result = await tailLog(200)
       setLines(result.lines ?? [])
       setPath(result.path ?? '')
-    } catch (error) {
-      setStatus(errorMessage(error))
+    } catch (err) {
+      setError(errorMessage(err))
     }
   }
 
@@ -34,32 +35,59 @@ export function DiagnosticsPanel() {
     try {
       const { text } = await report()
       await navigator.clipboard?.writeText(text)
-      setStatus(t('Report copied to the clipboard'))
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : t('no report available'))
+      pushNotice({ tone: 'alive', title: t('Report copied to clipboard') })
+    } catch (err) {
+      pushNotice({
+        tone: 'failed',
+        title: t('No report available'),
+        detail: err instanceof Error ? err.message : undefined,
+      })
     }
   }
 
   return (
-    <Panel
-      title={t('Diagnostics')}
-      note={t(
-        "The daemon's own log. Copy a report when something fails; it has versions, engine paths and the recent log, no credentials.",
-      )}
+    <Slab
+      title={t('Daemon log')}
+      subtitle={t('Recent daemon log lines. Reports include versions and engine paths without credentials.')}
+      actions={
+        <>
+          <Plaque kind="quiet" size="small" icon="refresh" onClick={() => void load()}>
+            {t('Refresh')}
+          </Plaque>
+          <Plaque kind="line" size="small" icon="content_copy" onClick={() => void copy()}>
+            {t('Copy report')}
+          </Plaque>
+        </>
+      }
     >
-      <div className={styles.bar}>
-        <span className={styles.path} title={path}>
-          {middle(path, 64)}
+      {path ? (
+        <span className="l-type-mono" style={{ color: 'var(--lithic-fg3)' }} title={path}>
+          {middle(path, 72)}
         </span>
-        <Button size="small" onClick={() => void load()}>
-          {t('Refresh')}
-        </Button>
-        <Button size="small" onClick={() => void copy()}>
-          {t('Copy report')}
-        </Button>
-      </div>
-      {status ? <p className={styles.status}>{status}</p> : null}
-      <pre className={styles.log}>{lines.join('\n') || t('no log yet')}</pre>
-    </Panel>
+      ) : null}
+      {error ? (
+        <p className="l-type-caption" style={{ margin: 0, color: 'var(--lithic-jasper)' }}>
+          {error}
+        </p>
+      ) : null}
+      <pre
+        className="l-cut l-scroll l-type-mono"
+        style={{
+          ['--l-cut' as string]: 'var(--lithic-cut-small)',
+          ['--l-fill' as string]: 'var(--lithic-stone1)',
+          ['--l-stroke' as string]: 'var(--lithic-vein)',
+          ['--l-stroke-width' as string]: '1px',
+          margin: 0,
+          padding: '14px',
+          maxBlockSize: '260px',
+          overflow: 'auto',
+          color: 'var(--lithic-fg2)',
+          whiteSpace: 'pre-wrap',
+          overflowWrap: 'anywhere',
+        }}
+      >
+        {lines.join('\n') || t('No log lines yet.')}
+      </pre>
+    </Slab>
   )
 }

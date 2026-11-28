@@ -117,3 +117,28 @@ func TestPlaintextKeyIsMigratedOutOfSettings(t *testing.T) {
 		t.Fatal("settings.toml still contains the key")
 	}
 }
+
+func TestDeleteSecretOverRPC(t *testing.T) {
+	keyringMock(t)
+	d, client := startDaemon(t)
+	if err := d.secrets.Set("steamgriddb", "abc123"); err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		Secret struct {
+			Set *bool `json:"set"`
+		} `json:"secret"`
+	}
+	if err := client.Call("settings.deleteSecret", map[string]any{"name": "steamgriddb"}, &out); err != nil {
+		t.Fatalf("settings.deleteSecret: %v", err)
+	}
+	if out.Secret.Set == nil || *out.Secret.Set {
+		t.Fatalf("the secret still reports as set: %+v", out.Secret)
+	}
+	if _, ok := d.secrets.Get("steamgriddb"); ok {
+		t.Fatal("the secret survived the delete")
+	}
+	if err := client.Call("settings.deleteSecret", map[string]any{"name": "unknown"}, nil); err == nil {
+		t.Fatal("an unknown secret name was accepted")
+	}
+}

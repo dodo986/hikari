@@ -1,0 +1,59 @@
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--lithic-size-settings-row-gap) var(--lithic-space-s4);
+  padding-block: var(--lithic-space-s3);
+}
+
+.row:not(:last-child) {
+  border-block-end: var(--lithic-size-hairline) solid var(--lithic-wash-line);
+}
+
+.copy {
+  display: grid;
+  gap: var(--lithic-size-settings-detail-gap);
+  min-width: 0;
+}
+
+.titleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lithic-space-s2);
+}
+
+.label {
+  color: var(--lithic-fg);
+}
+
+.changed {
+  color: var(--lithic-gold-ink);
+  animation: l-chip-pop 240ms cubic-bezier(0.22, 1.25, 0.36, 1) backwards;
+}
+
+.detail {
+  margin: 0;
+  color: var(--lithic-fg2);
+  max-inline-size: var(--lithic-size-settings-text-measure-max);
+}
+
+.trailing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--lithic-space-s2);
+  max-inline-size: 100%;
+}
+
+@media (max-width: 759px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .trailing {
+    justify-content: flex-start;
+  }
+}

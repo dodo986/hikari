@@ -40,3 +40,23 @@ func TestSetupSaysWhenTheFilegraphIsMissing(t *testing.T) {
 		t.Fatalf("want an actionable sentence about the filegraph, got %v", err)
 	}
 }
+
+func TestFirstFilegraphUsesTheSourceTree(t *testing.T) {
+	t.Setenv("HIKARI_FILEGRAPH", "")
+	checkout := t.TempDir()
+	source := filepath.Join(checkout, "src")
+	native := filepath.Join(checkout, "native", "amethyst_filegraph", "target", "release")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(native, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	so := filepath.Join(native, "amethyst_filegraph.so")
+	if err := os.WriteFile(so, []byte("native"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := firstFilegraph(t.TempDir(), "", source); got != so {
+		t.Fatalf("firstFilegraph = %q, want %q", got, so)
+	}
+}

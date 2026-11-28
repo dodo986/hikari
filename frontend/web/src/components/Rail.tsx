@@ -1,175 +1,139 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Route } from '../router'
-import { href } from '../router'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useDaemon } from '../daemon/store'
 import { useT } from '../i18n/t'
-import type { ConnectionState, GameStateEvent, ModsGame } from '../daemon/types'
-import { UpdateNote } from './UpdateNote'
+import { href, type PageName, type Route } from '../router'
+import { activeRailPage, PAGE_SPECS, RAIL_FOOTER_PAGES, RAIL_MAIN_PAGES, type PageSpec } from '../theme/registry'
+import { BrandMark } from './BrandMark'
+import { Glyph } from './lithic/Glyph'
 import styles from './Rail.module.css'
 
-interface RailProps {
+export interface RailProps {
   route: Route
-  games: number
-  titles: Record<string, string>
-  installed: number
-  playing: GameStateEvent[]
-  mods: ModsGame[]
-  installs: number
-  connection: ConnectionState
+  updateAvailable?: boolean
 }
 
-interface Entry {
-  page: Route['page']
-  label: string
-  glyph: string
-  badge: number
-}
-
-const GLYPHS: Record<string, string> = {
-  library: 'video_library',
-  store: 'storefront',
-  mods: 'extension',
-  downloads: 'download',
-  accounts: 'account_circle',
-  settings: 'settings',
-  about: 'info',
-}
-
-function Row({
-  entry,
-  active,
-  onMount,
-}: {
-  entry: Entry
-  active: boolean
-  onMount: (node: HTMLAnchorElement | null) => void
-}) {
-  return (
-    <a
-      ref={onMount}
-      className={styles.item}
-      data-active={active}
-      href={href({ page: entry.page })}
-      aria-current={active ? 'page' : undefined}
-    >
-      <span className={styles.glyph} aria-hidden="true">
-        {GLYPHS[entry.page] ?? 'circle'}
-      </span>
-      <span className={styles.label}>{entry.label}</span>
-      {entry.badge > 0 ? <span className={styles.badge}>{entry.badge}</span> : null}
-    </a>
-  )
-}
-
-function Fold({ label }: { label: string }) {
-  return (
-    <div className={styles.fold}>
-      <span className={styles.foldRule} />
-      <span className={styles.foldLabel}>{label.toUpperCase()}</span>
-      <span className={styles.foldRule} />
-    </div>
-  )
-}
-
-export function Rail({
-  route,
-  games,
-  titles,
-  installed,
-  playing,
-  mods,
-  installs,
-  connection,
-}: RailProps) {
+export function Rail({ route, updateAvailable = false }: RailProps) {
   const t = useT()
-  const activePage = route.page === 'game' ? '' : route.page
-  const nodes = useRef(new Map<string, HTMLAnchorElement>())
-  const [marker, setMarker] = useState<{ top: number; visible: boolean }>({ top: 0, visible: false })
+  const installs = useDaemon((s) => s.installs)
+  const running = useDaemon((s) => s.running)
+  const modsJob = useDaemon((s) => s.mods.job)
 
-  const browse: Entry[] = [
-    { page: 'library', label: t('Library'), glyph: '', badge: installed },
-    { page: 'store', label: t('Store'), glyph: '', badge: Math.max(0, games - installed) },
-    { page: 'mods', label: t('Mods'), glyph: '', badge: mods.filter((game) => game.deploy_active).length },
-    { page: 'downloads', label: t('Downloads'), glyph: '', badge: installs },
-  ]
-  const system: Entry[] = [
-    { page: 'accounts', label: t('Accounts'), glyph: '', badge: 0 },
-    { page: 'settings', label: t('Settings'), glyph: '', badge: 0 },
-    { page: 'about', label: t('About'), glyph: '', badge: 0 },
-  ]
+  const active = activeRailPage(route)
+  const navRef = useRef<HTMLElement>(null)
+  const itemRefs = useRef<Partial<Record<PageName, HTMLAnchorElement | null>>>({})
+  const [geom, setGeom] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
+  const [snap, setSnap] = useState(true)
 
-  const measure = () => {
-    const node = activePage ? nodes.current.get(activePage) : null
-    const next = node
-      ? { top: node.offsetTop + node.offsetHeight / 2 - 2.5, visible: true }
-      : { top: marker.top, visible: false }
-    setMarker((current) =>
-      current.top === next.top && current.visible === next.visible ? current : next,
+  const activeCount = Object.keys(installs).length + Object.keys(running).length
+
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    const target = itemRefs.current[active]
+    if (!nav || !target) {
+      setGeom(null)
+      return
+    }
+
+    const measure = () => {
+      if (target.offsetParent === null) {
+        setGeom(null)
+        return
+      }
+      const navRect = nav.getBoundingClientRect()
+      const itemRect = target.getBoundingClientRect()
+      setGeom({
+        left: itemRect.left - navRect.left,
+        top: itemRect.top - navRect.top,
+        width: itemRect.width,
+        height: itemRect.height,
+      })
+    }
+
+    measure()
+    const frame = requestAnimationFrame(() => setSnap(false))
+
+    if (typeof ResizeObserver === 'undefined') {
+      return () => cancelAnimationFrame(frame)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(nav)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [active])
+
+  const notchFor = (spec: PageSpec): string | null => {
+    if (spec.id === 'downloads' && activeCount > 0) return 'var(--lithic-lapis)'
+    if (spec.id === 'mods' && modsJob) return 'var(--lithic-lapis)'
+    if (spec.id === 'settings' && updateAvailable) return 'var(--lithic-amber)'
+    return null
+  }
+
+  const renderTile = (spec: PageSpec, hideOnCompact = false) => {
+    const isCurrent = active === spec.id
+    const notch = notchFor(spec)
+    return (
+      <span
+        key={spec.id}
+        className={['l-focus-ring', styles.destRing, hideOnCompact ? styles.hideCompact : '']
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <a
+          ref={(el) => {
+            itemRefs.current[spec.id] = el
+          }}
+          href={href({ page: spec.id })}
+          aria-current={isCurrent ? 'page' : undefined}
+          title={t(spec.label)}
+          className={['l-cut', 'l-pill-56', notch ? 'l-notch' : '', styles.dest].filter(Boolean).join(' ')}
+          data-l-pulse={
+            (spec.id === 'downloads' && activeCount > 0) || (spec.id === 'mods' && Boolean(modsJob))
+              ? 'true'
+              : undefined
+          }
+          style={notch ? ({ '--l-notch-color': notch } as CSSProperties) : undefined}
+        >
+          <Glyph name={spec.glyph} size={21} filled={isCurrent} className={styles.destIcon} />
+          <span className={styles.destLabel}>{t(spec.label)}</span>
+        </a>
+      </span>
     )
   }
 
-  useLayoutEffect(measure, [activePage, marker.top])
-  useEffect(() => {
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [])
-
-  const row = (entry: Entry) => (
-    <Row
-      key={entry.page}
-      entry={entry}
-      active={activePage === entry.page}
-      onMount={(node) => {
-        if (node) nodes.current.set(entry.page, node)
-        else nodes.current.delete(entry.page)
-      }}
-    />
-  )
-
   return (
-    <nav className={styles.rail} aria-label={t('Main')}>
-      <div className={styles.brand}>
-        <span className={styles.brandName}>光 HIKARI</span>
-        <span className={styles.brandMark}>{t('GAME LAUNCHER')}</span>
-      </div>
-
-      <div className={styles.nav}>
-        <Fold label={t('Browse')} />
-        {browse.map(row)}
-        <Fold label={t('System')} />
-        {system.map(row)}
-        {playing.length > 0 ? <Fold label={t('Playing')} /> : null}
-        {playing.map((event) => (
-          <a
-            key={`${event.store}/${event.id}`}
-            className={styles.item}
-            href={href({ page: 'game', store: event.store, id: event.id })}
-          >
-            <span className={styles.glyph} aria-hidden="true">
-              play_arrow
-            </span>
-            <span className={styles.label}>{titles[`${event.store}/${event.id}`] ?? event.id}</span>
-          </a>
-        ))}
-        <span
-          className={styles.marker}
-          data-visible={marker.visible}
-          style={{ transform: `translateY(${marker.top}px)` }}
-          aria-hidden="true"
-        />
-      </div>
-
-      <div className={styles.spacer} />
-      <UpdateNote />
-
-      {connection === 'live' ? (
-        <a className={styles.card} href={href({ page: 'library' })}>
-          <span className={styles.cardMark}>{t('YOUR LIBRARY')}</span>
-          <span className={styles.cardValue}>{`${games} ${t('games')}`}</span>
-          <span className={styles.cardNote}>
-            {`${installed} ${t('installed')}${playing.length > 0 ? `  ·  ${playing.length} ${t('playing')}` : ''}`}
-          </span>
+    <aside className={styles.rail} aria-label={t('Primary navigation')}>
+      <span className={['l-focus-ring', styles.homeRing].join(' ')}>
+        <a
+          href={href({ page: 'now' })}
+          className={['l-cut', styles.homeBtn].join(' ')}
+          aria-label={`${t('Hikari')} — ${t(PAGE_SPECS.now.label)}`}
+        >
+          <BrandMark size={28} />
         </a>
-      ) : null}
-    </nav>
+      </span>
+
+      <nav ref={navRef} className={styles.nav} data-l-snap={snap ? 'true' : undefined}>
+        {geom && geom.width > 0 ? (
+          <span
+            className={['l-cut', 'l-pill-56', styles.selSlab].join(' ')}
+            style={{
+              transform: `translate(${geom.left}px, ${geom.top}px)`,
+              inlineSize: `${geom.width}px`,
+              blockSize: `${geom.height}px`,
+            }}
+            aria-hidden="true"
+          />
+        ) : null}
+
+        {RAIL_MAIN_PAGES.map((spec) => renderTile(spec, spec.id === 'accounts'))}
+
+        <div className={styles.spacer} aria-hidden="true" />
+        <div className={styles.divider} aria-hidden="true" />
+
+        {RAIL_FOOTER_PAGES.map((spec) => renderTile(spec, spec.id === 'about'))}
+      </nav>
+    </aside>
   )
 }

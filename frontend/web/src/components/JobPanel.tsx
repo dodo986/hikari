@@ -1,10 +1,11 @@
-import { Button } from './Button'
-import { Panel } from './Panel'
-import { useDaemon } from '../daemon/store'
 import { modsCancel } from '../daemon/mods'
+import { useDaemon } from '../daemon/store'
 import { openUrl } from '../host/bridge'
 import { useT } from '../i18n/t'
-import styles from './JobPanel.module.css'
+import { BladeProgress } from './lithic/Blade'
+import { Claim } from './lithic/Claim'
+import { Plaque } from './lithic/Plaque'
+import { Slab } from './lithic/Slab'
 
 export function JobPanel() {
   const t = useT()
@@ -12,28 +13,37 @@ export function JobPanel() {
   const log = useDaemon((state) => state.mods.log)
   const authUrl = useDaemon((state) => state.mods.authUrl)
 
-  const title = job ? `${job.phase} ${job.current}/${job.total}` : t('Working…')
-  const ratio = job && job.total > 0 ? Math.min(1, job.current / job.total) : 0
+  const title = job ? `${job.phase} ${job.current}/${job.total}` : t('Working')
+  const pct = job && job.total > 0 ? Math.min(100, (job.current / job.total) * 100) : null
   const last = log[log.length - 1] ?? ''
 
   return (
-    <Panel title={title} note={job?.message ?? ''}>
-      <div className={styles.track} aria-hidden="true">
-        <div className={styles.fill} style={{ transform: `scaleX(${ratio})` }} />
-      </div>
-      <div className={styles.row}>
-        <span className={styles.tail} title={last}>
+    <Slab
+      tone="becoming"
+      title={title}
+      subtitle={job?.message ?? ''}
+      actions={<Claim tone="becoming">{t('Active job')}</Claim>}
+    >
+      <BladeProgress value={pct} tone="becoming" label={title} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--lithic-space-s3)' }}>
+        <span
+          className="l-type-mono"
+          style={{ color: 'var(--lithic-fg2)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          title={last}
+        >
           {last}
         </span>
-        {authUrl ? (
-          <Button size="small" onClick={() => void openUrl(authUrl)}>
-            {t('Open the Nexus page')}
-          </Button>
-        ) : null}
-        <Button size="small" onClick={() => void modsCancel()}>
-          {t('Cancel')}
-        </Button>
+        <div style={{ display: 'flex', gap: 'var(--lithic-space-s2)' }}>
+          {authUrl ? (
+            <Plaque kind="tonal" size="small" icon="open_in_new" onClick={() => void openUrl(authUrl)}>
+              {t('Open Nexus page')}
+            </Plaque>
+          ) : null}
+          <Plaque kind="line" size="small" onClick={() => void modsCancel()}>
+            {t('Cancel')}
+          </Plaque>
+        </div>
       </div>
-    </Panel>
+    </Slab>
   )
 }

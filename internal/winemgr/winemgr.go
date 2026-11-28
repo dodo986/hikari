@@ -436,6 +436,15 @@ func (m *Manager) fetchChecksum(ctx context.Context, url string) (string, error)
 	return strings.ToLower(fields[0]), nil
 }
 
+// abbrevChecksum shortens a digest for an error message. A release's checksum
+// asset is external input and may be shorter than the abbreviation.
+func abbrevChecksum(s string) string {
+	if len(s) > 12 {
+		return s[:12] + "…"
+	}
+	return s
+}
+
 func (m *Manager) downloadVerified(ctx context.Context, rel Release, want string, progress func(DownloadProgress)) (string, error) {
 	if err := os.MkdirAll(m.protonDir, 0o755); err != nil {
 		return "", err
@@ -513,7 +522,7 @@ func (m *Manager) downloadVerified(ctx context.Context, rel Release, want string
 		got := hash.hex()
 		if got != want {
 			os.Remove(tmpPath)
-			return "", fmt.Errorf("checksum mismatch for %s (got %s…, want %s…)", rel.Name, got[:12], want[:12])
+			return "", fmt.Errorf("checksum mismatch for %s (got %s, want %s)", rel.Name, abbrevChecksum(got), abbrevChecksum(want))
 		}
 	}
 	return tmpPath, nil

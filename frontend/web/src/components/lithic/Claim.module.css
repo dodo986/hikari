@@ -1,0 +1,28 @@
+.claim {
+  --l-cut: var(--lithic-cut-small);
+  --l-fill: var(--l-tone-field, var(--lithic-stone3));
+  --l-stroke: color-mix(in srgb, var(--l-tone-color, var(--lithic-vein)) 40%, transparent);
+  --l-stroke-width: var(--lithic-size-hairline);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 24px;
+  padding-inline: 10px;
+  padding-block: 3px;
+  color: var(--l-tone-ink, var(--lithic-fg2));
+  font: var(--lithic-type-caption-weight) var(--lithic-type-caption-size) / var(--lithic-type-caption-line)
+    var(--lithic-type-caption-family);
+  white-space: nowrap;
+}
+
+.claim[data-tone="idle"] {
+  --l-fill: var(--lithic-stone3);
+  --l-stroke: var(--lithic-vein);
+}
+
+.mono {
+  font-family: var(--lithic-font-mono);
+  font-size: var(--lithic-type-mono-size);
+  line-height: var(--lithic-type-mono-line);
+  letter-spacing: 0.3px;
+}

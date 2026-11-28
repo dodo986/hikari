@@ -1,17 +1,18 @@
 import { useState } from 'react'
-import { Badge } from './Badge'
-import { Button } from './Button'
-import { Pill } from './Pill'
-import { Panel } from './Panel'
-import { TextInput } from './TextInput'
 import { installTo } from '../daemon/api'
 import type { Game, InstallInfo, InstallProgress } from '../daemon/types'
+import { pickFolder } from '../host/bridge'
 import { useT } from '../i18n/t'
-import styles from './InstallPanel.module.css'
 import { errorMessage } from '../lib/errors'
 import { formatBytes } from '../lib/format'
+import { BladeProgress } from './lithic/Blade'
+import { Claim } from './lithic/Claim'
+import { pushNotice } from './lithic/notices'
+import { Plaque } from './lithic/Plaque'
+import { Slab } from './lithic/Slab'
+import { PathField } from './lithic/TextField'
 
-interface InstallPanelProps {
+export interface InstallPanelProps {
   game: Game
   info: InstallInfo | null
   progress: InstallProgress | undefined
@@ -28,10 +29,17 @@ export function InstallPanel({ game, info, progress, onStarted, onFailed }: Inst
   const toggleDlc = (id: string) =>
     setPicked((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
 
+  const chooseFolder = async () => {
+    const folder = await pickFolder(t('Choose install folder'))
+    if (folder) setPath(folder)
+  }
+
   const start = async () => {
+    if (path.trim() === '' || busy) return
     setBusy(true)
     try {
-      await installTo({ store: game.store, id: game.id }, path, game.platform ?? 'Windows', picked)
+      await installTo({ store: game.store, id: game.id }, path.trim(), game.platform ?? 'Windows', picked)
+      pushNotice({ tone: 'becoming', title: t('Install started'), detail: game.title })
       onStarted(t('Installing'))
     } catch (error) {
       onFailed(errorMessage(error))
@@ -44,51 +52,70 @@ export function InstallPanel({ game, info, progress, onStarted, onFailed }: Inst
   const disk = formatBytes(info?.disk_size)
 
   return (
-    <Panel
-      title={t('Install')}
-      note={t('The engine reports the real download and disk requirements before anything is written.')}
+    <Slab
+      title={t('Install location')}
+      subtitle={t('Engine size estimates load before files are written to disk.')}
     >
-      <div className={styles.stack}>
-        <div className={styles.row}>
-          <span className={styles.label}>{t('Location')}</span>
-          <TextInput
-            label={t('Location')}
-            value={path}
-            onValue={setPath}
-            className={styles.field}
-            placeholder="~/Games/Hikari"
-          />
-        </div>
+      <div style={{ display: 'grid', gap: 'var(--lithic-space-s4)' }}>
+        <PathField
+          label={t('Destination folder')}
+          value={path}
+          onChange={setPath}
+          onPick={chooseFolder}
+          placeholder="~/Games/Hikari"
+          wide
+        />
 
         {download || disk ? (
-          <div className={styles.badges}>
-            {download ? <Badge>{`${t('DOWNLOAD')}  ${download}`}</Badge> : null}
-            {disk ? <Badge>{`${t('ON DISK')}  ${disk}`}</Badge> : null}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--lithic-space-s2)' }}>
+            {download ? (
+              <Claim tone="idle" mono>
+                {`${t('Download')}: ${download}`}
+              </Claim>
+            ) : null}
+            {disk ? (
+              <Claim tone="idle" mono>
+                {`${t('On disk')}: ${disk}`}
+              </Claim>
+            ) : null}
           </div>
         ) : null}
 
         {info?.dlcs?.length ? (
-          <div className={styles.badges}>
-            {info.dlcs.map((dlc) => (
-              <Pill key={dlc.id} on={picked.includes(dlc.id)} onSelect={() => toggleDlc(dlc.id)}>
-                {dlc.title}
-              </Pill>
-            ))}
+          <div style={{ display: 'grid', gap: 'var(--lithic-space-s2)' }}>
+            <span className="l-type-caption" style={{ color: 'var(--lithic-fg2)' }}>
+              {t('Optional add-ons')}
+            </span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--lithic-space-s2)' }}>
+              {info.dlcs.map((dlc) => {
+                const on = picked.includes(dlc.id)
+                return (
+                  <Plaque key={dlc.id} kind={on ? 'on' : 'line'} size="small" onClick={() => toggleDlc(dlc.id)}>
+                    {dlc.title}
+                  </Plaque>
+                )
+              })}
+            </div>
           </div>
         ) : null}
 
-        <div className={styles.row}>
-          <Button variant="primary" onClick={() => void start()} disabled={path.trim() === '' || busy}>
-            {t('Start install')}
-          </Button>
-          {progress ? (
-            <span className={styles.progress}>
-              {progress.state}
-              {typeof progress.percent === 'number' ? `  ${progress.percent.toFixed(1)}%` : ''}
+        {progress ? (
+          <div style={{ display: 'grid', gap: 'var(--lithic-space-s2)' }}>
+            <BladeProgress value={progress.percent} tone={progress.state === 'failed' ? 'failed' : 'becoming'} />
+            <span className="l-type-mono" style={{ color: 'var(--lithic-fg2)' }}>
+              {[progress.state, typeof progress.percent === 'number' ? `${progress.percent.toFixed(1)}%` : '', progress.bytes]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
-          ) : null}
+          </div>
+        ) : null}
+
+        <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+          <Plaque kind="gold" icon="download" busy={busy} disabled={path.trim() === ''} onClick={() => void start()}>
+            {t('Start install')}
+          </Plaque>
         </div>
       </div>
-    </Panel>
+    </Slab>
   )
 }

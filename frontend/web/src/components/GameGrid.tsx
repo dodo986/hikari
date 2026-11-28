@@ -1,118 +1,66 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { gameKey, useDaemon } from '../daemon/store'
+import type { Game } from '../daemon/types'
+import { useTheme } from '../theme/palette'
+import { GameTile } from './GameTile'
 import styles from './GameGrid.module.css'
 
-interface GameGridProps {
-  keys: string[]
-  render: (key: string, leaving: boolean) => ReactNode
-  tileWidth?: number
-  gap?: number
-  fallbackHeight?: number
+export interface GameGridProps {
+  games: Game[]
 }
 
-interface Leaving {
-  key: string
-  slot: number
-  node: ReactNode
-}
-
-const LEAVE_MS = 200
-
-// A CSS grid snaps on reflow, so tiles sit on absolute slots and animate their
-// transform; a filtered out tile holds its cell while it fades.
-export function GameGrid({
-  keys,
-  render,
-  tileWidth = 220,
-  gap = 16,
-  fallbackHeight = 361,
-}: GameGridProps) {
-  const host = useRef<HTMLDivElement | null>(null)
-  const [width, setWidth] = useState(0)
-  const [cellHeight, setCellHeight] = useState(fallbackHeight)
-  const [leaving, setLeaving] = useState<Leaving[]>([])
-  // The first placement is not a move.
-  const [settled, setSettled] = useState(false)
-  const slots = useRef(new Map<string, number>())
-  const timers = useRef<number[]>([])
+export function GameGrid({ games }: GameGridProps) {
+  const installs = useDaemon((s) => s.installs)
+  const running = useDaemon((s) => s.running)
+  const reduceMotion = useTheme((s) => s.reduceMotion)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const refs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const boxes = useRef<Map<string, { left: number; top: number }>>(new Map())
 
   useLayoutEffect(() => {
-    const element = host.current
-    if (!element) return
-    const measure = () => setWidth(element.clientWidth)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-
-  useLayoutEffect(() => {
-    const first = host.current?.firstElementChild
-    if (first instanceof HTMLElement && first.offsetHeight > 0 && first.offsetHeight !== cellHeight) {
-      setCellHeight(first.offsetHeight)
+    const gridRect = gridRef.current?.getBoundingClientRect()
+    const baseLeft = gridRect?.left ?? 0
+    const baseTop = gridRect?.top ?? 0
+    const nextBoxes = new Map<string, { left: number; top: number }>()
+    for (const [key, node] of refs.current) {
+      const rect = node.getBoundingClientRect()
+      nextBoxes.set(key, { left: rect.left - baseLeft, top: rect.top - baseTop })
     }
-  })
-
-  useEffect(() => {
-    const next = new Map<string, number>()
-    keys.forEach((key, index) => next.set(key, index))
-    const gone: Leaving[] = []
-    for (const [key, slot] of slots.current) {
-      if (!next.has(key)) gone.push({ key, slot, node: render(key, true) })
+    if (!reduceMotion && boxes.current.size > 0) {
+      for (const [key, next] of nextBoxes) {
+        const prev = boxes.current.get(key)
+        const node = refs.current.get(key)
+        if (!prev || !node) continue
+        const dx = prev.left - next.left
+        const dy = prev.top - next.top
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue
+        node.animate(
+          [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+          { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+        )
+      }
     }
-    slots.current = next
-    if (gone.length === 0) {
-      setLeaving((current) => (current.length === 0 ? current : []))
-      return
-    }
-    setLeaving((current) => [...current.filter((item) => !gone.some((next) => next.key === item.key)), ...gone])
-    const timer = window.setTimeout(() => {
-      setLeaving((current) => current.filter((item) => !gone.some((next) => next.key === item.key)))
-    }, LEAVE_MS)
-    timers.current.push(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keys.join('|')])
-
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => window.requestAnimationFrame(() => setSettled(true)))
-    return () => window.cancelAnimationFrame(frame)
-  }, [])
-
-  useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), [])
-
-  const columns = Math.max(1, Math.floor((width + gap) / (tileWidth + gap)))
-  const place = (slot: number) => ({
-    transform: `translate3d(${(slot % columns) * (tileWidth + gap)}px, ${
-      Math.floor(slot / columns) * (cellHeight + gap)
-    }px, 0)`,
-  })
-  const rows = Math.ceil(keys.length / columns)
-  const height = Math.max(0, rows * (cellHeight + gap) - gap)
+    boxes.current = nextBoxes
+  }, [games, reduceMotion])
 
   return (
-    <div
-      className={styles.grid}
-      ref={host}
-      style={{ height }}
-      data-columns={columns}
-      data-settled={settled}
-    >
-      {leaving.map((item) => (
-        <div
-          key={`leaving-${item.key}`}
-          className={styles.slot}
-          style={{ ...place(item.slot), width: tileWidth, opacity: 0 }}
-          aria-hidden="true"
-          data-leaving="true"
-        >
-          {item.node}
-        </div>
-      ))}
-      {keys.map((key, index) => (
-        <div key={key} className={styles.slot} style={{ ...place(index), width: tileWidth }}>
-          {render(key, false)}
-        </div>
-      ))}
+    <div ref={gridRef} className={styles.grid}>
+      {games.map((game, index) => {
+        const key = gameKey(game.store, game.id)
+        return (
+          <div
+            key={key}
+            ref={(el) => {
+              if (el) refs.current.set(key, el)
+              else refs.current.delete(key)
+            }}
+            style={{ ['--stagger' as string]: index } as CSSProperties}
+            className={styles.item}
+          >
+            <GameTile game={game} install={installs[key]} running={running[key]} />
+          </div>
+        )
+      })}
     </div>
   )
 }

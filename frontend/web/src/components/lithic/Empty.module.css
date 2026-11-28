@@ -1,0 +1,36 @@
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--lithic-space-s3);
+  padding-block: var(--lithic-space-s6);
+  padding-inline: var(--lithic-space-s4);
+  animation: l-panel-enter 180ms var(--lithic-motion-out-cubic) backwards;
+}
+
+.frame {
+  --l-cut: var(--lithic-cut-mid);
+  --l-fill: var(--lithic-stone3);
+  --l-stroke: var(--lithic-vein);
+  --l-stroke-width: var(--lithic-size-hairline);
+  display: grid;
+  place-items: center;
+  inline-size: var(--lithic-size-empty-frame);
+  block-size: var(--lithic-size-empty-frame);
+  color: var(--lithic-fg3);
+}
+
+.title {
+  margin: 0;
+  color: var(--lithic-fg);
+}
+
+.body {
+  margin: 0;
+  color: var(--lithic-fg2);
+  max-inline-size: var(--lithic-size-empty-body-max);
+}
+
+.action {
+  margin-block-start: var(--lithic-space-s2);
+}

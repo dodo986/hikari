@@ -434,6 +434,11 @@ func (p *Provider) InstallInfo(ctx context.Context, id, platform string) (librar
 		DiskSize:     int64(info.Manifest.DiskSize),
 	}
 	for _, d := range info.Game.OwnedDLC {
+		// legendary emits owned_dlc entries with a null app_name for DLCs
+		// that need no installation. An empty id can never be installed.
+		if d.AppName == "" {
+			continue
+		}
 		out.DLCs = append(out.DLCs, library.DLC{ID: d.AppName, Title: d.Title})
 	}
 	return out, nil
@@ -558,7 +563,21 @@ func (p *Provider) CompleteLogin(ctx context.Context, code string) (library.Auth
 	if res.Err != nil || strings.Contains(res.Stderr, "ERROR: Logging in") {
 		return library.AuthStatus{}, fmt.Errorf("epic login failed: %s", common.FirstLines(res.Stderr, 5))
 	}
-	return p.AuthStatus(ctx)
+	// legendary's CLI ends auth --code with exit(0) even when the login was
+	// refused, and its real error text differs from the string above. The
+	// stored credentials are the only reliable signal of success.
+	st, err := p.AuthStatus(ctx)
+	if err != nil {
+		return library.AuthStatus{}, err
+	}
+	if !st.LoggedIn {
+		detail := common.FirstLines(res.Stderr, 5)
+		if detail == "" {
+			detail = "legendary did not store a login; check the code and try again"
+		}
+		return library.AuthStatus{}, fmt.Errorf("epic login failed: %s", detail)
+	}
+	return st, nil
 }
 
 func (p *Provider) Logout(ctx context.Context) error {

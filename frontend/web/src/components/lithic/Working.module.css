@@ -1,0 +1,58 @@
+.working {
+  --working-size: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--working-size) * var(--lithic-size-working-flake-gap-ratio) + 2px);
+  flex: 0 0 auto;
+}
+
+.flake {
+  --fw: calc(var(--working-size) * (var(--lithic-size-working-flake-width-ratio) + 0.55));
+  --fh: calc(var(--working-size) * var(--lithic-size-working-flake-height-ratio) * 1.4);
+  --fcut: calc(var(--fh) * 0.42);
+  display: inline-block;
+  inline-size: var(--fw);
+  block-size: var(--fh);
+  background: currentColor;
+  opacity: 0.28;
+  clip-path: polygon(var(--fcut) 0, 100% 0, calc(100% - var(--fcut)) 100%, 0 100%);
+}
+
+.active .flake {
+  animation: l-working-pulse var(--lithic-motion-working) var(--lithic-motion-curve) infinite;
+}
+
+.active .flake:nth-child(2) {
+  animation-delay: calc(var(--lithic-motion-working) * 0.22);
+}
+
+.active .flake:nth-child(3) {
+  animation-delay: calc(var(--lithic-motion-working) * 0.44);
+}
+
+@keyframes l-working-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  38% {
+    opacity: 1;
+  }
+}
+
+:root[data-l-reduce] .active .flake {
+  animation: none;
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active .flake {
+    animation: none;
+    opacity: 0.85;
+  }
+}
+
+:root:not([data-l-design="lithic"]) .flake {
+  clip-path: none;
+  border-radius: 9999px;
+}

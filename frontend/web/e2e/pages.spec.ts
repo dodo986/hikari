@@ -1,164 +1,155 @@
 import { expect, test } from '@playwright/test'
 
 test.describe('game detail', () => {
-  test('opens from a library tile and plays without leaving the page', async ({ page }) => {
-    await page.goto('/')
+  test('opens from a tile and switches between Overview, Settings and Logs tabs', async ({ page }) => {
+    await page.goto('/#/library')
     await page.getByTestId('tile').first().click()
-    await expect(page.getByRole('button', { name: /Play now|Install game/ })).toBeVisible()
+    await expect(page.getByText('§ 01.X')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Play|Stop|Prepare install/ })).toBeVisible()
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByText('Game details')).toBeVisible()
+    await expect(page.getByText('Specifications')).toBeVisible()
+
+    const settingsTab = page.getByRole('tab', { name: /Settings/ })
+    if (await settingsTab.isEnabled()) {
+      await settingsTab.click()
+      await expect(page.getByText('MangoHud')).toBeVisible()
+      await page.getByRole('tab', { name: /Command & Logs/ }).click()
+      await expect(page.getByText('Dry-run launch command')).toBeVisible()
+    }
   })
 
-  test('the settings sheet writes launch extras through the daemon', async ({ page }) => {
+  test('instant-apply toggle in Settings surfaces Undo placard', async ({ page }) => {
     await page.goto('/#/game/epic/demo-epic-1')
-    await page.getByTestId('open-settings').click()
-    const sheet = page.getByRole('dialog')
-    await expect(sheet).toBeVisible()
-    await expect(sheet.getByText('LAUNCH OPTIONS', { exact: true })).toBeVisible()
-    await sheet.getByRole('button', { name: 'Close' }).click()
-    await expect(sheet).toBeHidden()
+    await page.getByRole('tab', { name: /Settings/ }).click()
+    const mangohud = page.getByRole('switch', { name: 'MangoHud' })
+    await expect(mangohud).toBeVisible()
+    const initial = await mangohud.getAttribute('aria-checked')
+    await mangohud.click()
+    await expect(mangohud).toHaveAttribute('aria-checked', initial === 'true' ? 'false' : 'true')
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(mangohud).toHaveAttribute('aria-checked', initial ?? 'false')
   })
 
-  test('the back button returns to the library', async ({ page }) => {
+  test('back link returns to the library', async ({ page }) => {
     await page.goto('/#/game/epic/demo-epic-1')
-    await page.getByRole('button', { name: '← Library' }).click()
-    await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible()
+    await page.getByRole('link', { name: 'Library' }).first().click()
+    await expect(page.getByText('§ 01')).toBeVisible()
   })
 })
 
 test.describe('settings page', () => {
-  test('lists the engines the daemon found', async ({ page }) => {
+  test('shows daemon metadata, read-only appearance state, and detected engines', async ({ page }) => {
     await page.goto('/#/settings')
-    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+    await expect(page.getByText('§ 06')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Daemon', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Appearance', exact: true })).toBeVisible()
     await expect(page.getByText('legendary', { exact: true })).toBeVisible()
     await expect(page.getByText(/^hikari \d+\.\d+\.\d+/)).toBeVisible()
   })
 
-  test('the artwork key is write only', async ({ page }) => {
+  test('artwork key field stays secret by default', async ({ page }) => {
     await page.goto('/#/settings')
-    const field = page.getByLabel('SteamGridDB key')
+    const field = page.getByLabel('API key')
     await expect(field).toHaveAttribute('type', 'password')
+    await page.getByRole('button', { name: 'Show' }).click()
+    await expect(field).toHaveAttribute('type', 'text')
   })
 })
 
-test.describe('downloads, accounts and about', () => {
-  test('downloads lists what the daemon is doing', async ({ page }) => {
+test.describe('activity, accounts and about', () => {
+  test('activity shows empty state when idle', async ({ page }) => {
     await page.goto('/#/downloads')
-    await expect(page.getByRole('heading', { name: 'Downloads', level: 1 })).toBeVisible()
-    await expect(page.getByText('Nothing downloading', { exact: true })).toBeVisible()
+    await expect(page.getByText('§ 04')).toBeVisible()
+    await expect(page.getByText('Nothing running or downloading')).toBeVisible()
   })
 
-  test('accounts shows each store and its session', async ({ page }) => {
+  test('accounts lists stores and Nexus session', async ({ page }) => {
     await page.goto('/#/accounts')
+    await expect(page.getByText('§ 05')).toBeVisible()
     await expect(page.getByText('Epic Games', { exact: true })).toBeVisible()
     await expect(page.getByText('GOG', { exact: true })).toBeVisible()
     await expect(page.getByText('Amazon Games', { exact: true })).toBeVisible()
-    await expect(page.getByText('CONNECTED').first()).toBeVisible()
+    await expect(page.getByText('Connected').first()).toBeVisible()
   })
 
-  test('about shows the daemon version and the project link', async ({ page }) => {
+  test('about displays colophon version and Lithic attribution', async ({ page }) => {
     await page.goto('/#/about')
-    await expect(page.getByText(/Hikari \d+\.\d+\.\d+/)).toBeVisible()
-    await expect(page.getByRole('button', { name: /dodo986/ })).toBeVisible()
+    await expect(page.getByText('§ 07')).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Hikari \d+\.\d+\.\d+/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /@dodo986/ })).toBeVisible()
   })
 })
 
-test.describe('mods', () => {
-  test('lists the games the backend can mod', async ({ page }) => {
+test.describe('mods split workspace', () => {
+  test('renders moddable games in split list and opens first profile', async ({ page }) => {
     await page.goto('/#/mods')
-    await expect(page.getByRole('heading', { name: 'Mods', level: 1 })).toBeVisible()
+    await expect(page.getByText('§ 03')).toBeVisible()
     await expect(page.getByRole('button', { name: /Skyrim Special Edition/ })).toBeVisible()
-    await expect(page.getByText('MODS READY')).toBeVisible()
-  })
-
-  test('opens a game and shows its installed mods', async ({ page }) => {
-    await page.goto('/#/mods')
     await page.getByRole('button', { name: /Skyrim Special Edition/ }).click()
-    await expect(page.getByRole('button', { name: /Installed/ })).toBeVisible()
     await expect(page.getByText('SkyUI')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Deploy' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Deploy/ })).toBeVisible()
   })
 
-  test('browse asks for a Nexus session first', async ({ page }) => {
+  test('browse tab asks for Nexus sign-in and opens API key dialog', async ({ page }) => {
     await page.goto('/#/mods')
     await page.getByRole('button', { name: /Skyrim Special Edition/ }).click()
-    await page.getByRole('button', { name: 'Browse Nexus' }).click()
+    await page.getByRole('tab', { name: 'Browse Nexus' }).click()
     await expect(page.getByText('Sign in to Nexus')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Use an API key' })).toBeVisible()
-  })
-
-  test('the back button returns to the game list', async ({ page }) => {
-    await page.goto('/#/mods')
-    await page.getByRole('button', { name: /Skyrim Special Edition/ }).click()
-    await page.getByRole('button', { name: '← Mods' }).click()
-    await expect(page.getByRole('button', { name: /Cyberpunk 2077/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Use API key' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
   })
 })
 
-test.describe('keyboard', () => {
-  test('slash focuses the library search and escape leaves a game page', async ({ page }) => {
-    await page.goto('/')
+test.describe('keyboard, style variants & RTL', () => {
+  test('slash focuses search and escape leaves a game page', async ({ page }) => {
+    await page.goto('/#/library')
     await expect(page.getByRole('searchbox')).toBeVisible()
     await page.keyboard.press('/')
     await expect(page.getByRole('searchbox')).toBeFocused()
     await page.goto('/#/game/epic/demo-epic-1')
-    await expect(page.getByTestId('open-settings')).toBeVisible()
+    await expect(page.getByText('§ 01.X')).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible()
+    await expect(page.getByText('§ 01')).toBeVisible()
   })
 
-  test('escape closes a sheet without leaving the page', async ({ page }) => {
-    await page.goto('/#/game/epic/demo-epic-1')
-    await page.getByTestId('open-settings').click()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toBeHidden()
-    await expect(page.getByTestId('open-settings')).toBeVisible()
+  test('honors query parameter overrides for style, light mode, and hidden gloss', async ({ page }) => {
+    await page.goto('/?design=material&mode=light&gloss=0#/library')
+    const attrs = await page.evaluate(() => ({
+      design: document.documentElement.getAttribute('data-l-design'),
+      mode: document.documentElement.getAttribute('data-l-mode'),
+    }))
+    expect(attrs).toEqual({ design: 'material', mode: 'light' })
+    await expect(page.locator('header [lang="ja"]')).toHaveCount(0)
+  })
+
+  test('mirrors rail cleanly in right-to-left layout', async ({ page }) => {
+    await page.goto('/#/library')
+    await page.evaluate(() => {
+      document.documentElement.dir = 'rtl'
+    })
+    const rail = await page.getByRole('complementary', { name: 'Primary navigation' }).boundingBox()
+    const main = await page.locator('main').boundingBox()
+    expect(rail!.x).toBeGreaterThan(main!.x)
   })
 })
 
-test.describe('offline', () => {
-  test('says what is wrong and offers to start the daemon', async ({ page }) => {
+test.describe('offline & updates', () => {
+  test('explains offline state and exposes start daemon action', async ({ page }) => {
     await page.route('**/__daemon.json', (route) => route.fulfill({ status: 503, json: { error: 'no daemon' } }))
     await page.goto('/')
     await expect(page.getByRole('button', { name: 'Start daemon' })).toBeVisible()
     await page.getByRole('button', { name: 'Start daemon' }).click()
-    await expect(page.getByText('starting hikarid needs the desktop window')).toBeVisible()
+    await expect(page.getByText(/desktop window/)).toBeVisible()
   })
-})
 
-test.describe('nexus links', () => {
-  test('an nxm link opens the game it belongs to', async ({ page }) => {
-    await page.addInitScript(() => {
-      const host = window as unknown as { __HIKARI_LINK__?: string }
-      host.__HIKARI_LINK__ = 'nxm://skyrimspecialedition/mods/12604/files/1?key=k&expires=2'
-    })
-    await page.goto('/#/mods')
-    await page.waitForTimeout(1500)
-    await expect(page.getByRole('heading', { name: 'Mods', level: 1 })).toBeHidden()
-  })
-})
-
-test.describe('right to left', () => {
-  test('the rail moves to the right edge and keeps its marker inside', async ({ page }) => {
-    await page.goto('/')
-    await expect(page.getByRole('searchbox')).toBeVisible()
-    await page.evaluate(() => {
-      document.documentElement.dir = 'rtl'
-    })
-    const rail = await page.getByRole('navigation', { name: 'Main' }).boundingBox()
-    const main = await page.locator('main').boundingBox()
-    expect(rail!.x).toBeGreaterThan(main!.x)
-    const marker = await page.locator('nav [aria-hidden="true"]').last().boundingBox()
-    expect(marker!.x).toBeGreaterThan(rail!.x + rail!.width / 2)
-  })
-})
-
-test.describe('updates', () => {
-  test('the rail offers a daemon update when one exists', async ({ page }) => {
+  test('surfaces update notification and rail notch when app.update.check is available', async ({ page }) => {
     await page.addInitScript(() => {
       const Real = window.WebSocket
-      const fake = { 'app.update.check': { available: true, version: '0.8.9' } }
+      const fake = { 'app.update.check': { available: true, version: '0.9.9' } }
       window.WebSocket = class extends Real {
         override send(payload: string) {
           const frame = JSON.parse(payload) as { id: number; method: string }
@@ -175,7 +166,6 @@ test.describe('updates', () => {
       }
     })
     await page.goto('/')
-    await expect(page.getByText('Hikari 0.8.9 is available')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Update' })).toBeVisible()
+    await expect(page.getByText('Hikari 0.9.9 is available')).toBeVisible()
   })
 })

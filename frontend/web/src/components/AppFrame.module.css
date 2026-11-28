@@ -1,0 +1,87 @@
+.shell {
+  display: grid;
+  grid-template-columns: var(--lithic-size-rail-expanded) minmax(0, 1fr);
+  inline-size: 100%;
+  block-size: 100%;
+  background: var(--lithic-pane-side);
+  overflow: hidden;
+}
+
+.railCol {
+  min-width: 0;
+  min-height: 0;
+}
+
+.paneCol {
+  min-width: 0;
+  min-height: 0;
+  padding-block-start: var(--lithic-size-pane-top);
+  padding-block-end: var(--lithic-size-pane-top);
+  padding-inline-start: var(--lithic-size-pane-gap);
+  padding-inline-end: var(--lithic-size-pane-right-web);
+}
+
+.workPane {
+  --l-cut: var(--lithic-cut-large);
+  --l-fill: var(--lithic-pane-page);
+  --l-stroke: var(--lithic-pane-page-stroke);
+  --l-stroke-width: var(--lithic-size-hairline);
+  inline-size: 100%;
+  block-size: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.workClip {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  clip-path: polygon(
+    var(--lithic-cut-large) 0,
+    calc(100% - var(--lithic-cut-large)) 0,
+    100% var(--lithic-cut-large),
+    100% calc(100% - var(--lithic-cut-large)),
+    calc(100% - var(--lithic-cut-large)) 100%,
+    var(--lithic-cut-large) 100%,
+    0 calc(100% - var(--lithic-cut-large)),
+    0 var(--lithic-cut-large)
+  );
+}
+
+:root:not([data-l-design="lithic"]) .workClip {
+  clip-path: none;
+  border-radius: min(calc(var(--lithic-cut-large) * var(--l-corner-scale)), var(--l-corner-max));
+}
+
+@media (max-width: 1279px) {
+  .shell {
+    grid-template-columns: var(--lithic-size-rail-medium) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 759px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) var(--lithic-size-rail-bottom-height);
+  }
+
+  .railCol {
+    order: 2;
+  }
+
+  .paneCol {
+    order: 1;
+    padding: 0;
+  }
+
+  .workPane {
+    --l-cut: 0px;
+    --l-stroke-width: 0px;
+  }
+
+  .workClip {
+    clip-path: none;
+    border-radius: 0;
+  }
+}

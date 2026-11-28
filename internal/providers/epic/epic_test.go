@@ -365,6 +365,28 @@ func TestAuthFailureIsActionable(t *testing.T) {
 	}
 }
 
+// Real legendary exits 0 even when the login was refused, and prints an error
+// that does not match the older "ERROR: Logging in" probe.
+const fakeLegendaryLoginRefused = `#!/bin/sh
+case "$1" in
+  auth)
+    echo "[cli] ERROR: Login attempt failed, please see logs for details." >&2
+    exit 0 ;;
+esac
+exit 1
+`
+
+func TestRefusedLoginWithZeroExitIsAnError(t *testing.T) {
+	p, _ := newTestProvider(t, fakeLegendaryLoginRefused)
+	st, err := p.CompleteLogin(context.Background(), "bad-code")
+	if err == nil || !strings.Contains(err.Error(), "epic login failed") {
+		t.Fatalf("want actionable error, got %+v %v", st, err)
+	}
+	if st.LoggedIn {
+		t.Fatalf("a refused login must not report success: %+v", st)
+	}
+}
+
 func TestMissingEngineSurfacesRequirement(t *testing.T) {
 	paths := config.ResolveFrom(t.TempDir(), t.TempDir())
 	if err := paths.Ensure(); err != nil {
@@ -385,4 +407,24 @@ func readFile(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+const fakeLegendaryNullDLC = `#!/bin/sh
+case "$1" in
+  info)
+    echo '{"game":{"title":"Game","owned_dlc":[{"app_name":null,"title":"Built-in OST"},{"app_name":"dlc-1","title":"Real DLC"}]},"manifest":{"download_size":1,"disk_size":2}}'
+    exit 0 ;;
+esac
+exit 1
+`
+
+func TestNullAppNameDLCIsSkipped(t *testing.T) {
+	p, _ := newTestProvider(t, fakeLegendaryNullDLC)
+	info, err := p.InstallInfo(context.Background(), "app", "Windows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(info.DLCs) != 1 || info.DLCs[0].ID != "dlc-1" {
+		t.Fatalf("DLCs = %+v, want only the installable one", info.DLCs)
+	}
 }

@@ -1,8 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="56" fill="#111114"/>
-  <circle cx="128" cy="128" r="32" fill="#f2c14e"/>
-  <g stroke="#f2c14e" stroke-width="10" stroke-linecap="round">
-    <path d="M128 38v26M128 192v26M38 128h26M192 128h26"/>
-    <path d="M64 64l18 18M174 174l18 18M192 64l-18 18M82 174l-18 18"/>
-  </g>
+  <polygon points="56,0 200,0 256,56 256,200 200,256 56,256 0,200 0,56" fill="#000000"/>
+  <polygon points="62,8 194,8 248,62 248,194 194,248 62,248 8,194 8,62" fill="none" stroke="#46433f" stroke-width="4"/>
+  <polygon points="128,36 149,107 220,128 149,149 128,220 107,149 36,128 107,107" fill="#cdc4ba"/>
+  <polygon points="128,98 158,128 128,158 98,128" fill="#ce5e32"/>
 </svg>

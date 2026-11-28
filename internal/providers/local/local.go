@@ -87,12 +87,21 @@ func (p *Provider) Add(spec Spec) (library.Game, error) {
 	if err != nil || st.IsDir() {
 		return library.Game{}, fmt.Errorf("%s is not an executable file", spec.Executable)
 	}
-	if spec.Platform != "Linux" && spec.Platform != "Windows" {
+	// Clients disagree on casing: the CLI sends "Windows"/"Linux", the window
+	// sends lowercase "windows"/"linux". Accept either and store the canonical
+	// spelling the rest of the daemon compares against.
+	if platform := canonicalPlatform(spec.Platform); platform != "" {
+		spec.Platform = platform
+	} else {
 		return library.Game{}, fmt.Errorf("platform must be Linux or Windows")
 	}
 	spec.Platform = normalizePlatform(spec.Executable, spec.Platform)
 	if spec.Artwork != "" && !strings.HasPrefix(spec.Artwork, "http://") && !strings.HasPrefix(spec.Artwork, "https://") {
-		if _, err := os.Stat(spec.Artwork); err != nil {
+		if !filepath.IsAbs(spec.Artwork) {
+			return library.Game{}, fmt.Errorf("the artwork path must be absolute: %s", spec.Artwork)
+		}
+		st, err := os.Stat(spec.Artwork)
+		if err != nil || st.IsDir() {
 			return library.Game{}, fmt.Errorf("the artwork file does not exist: %s", spec.Artwork)
 		}
 	}
@@ -103,8 +112,11 @@ func (p *Provider) Add(spec Spec) (library.Game, error) {
 	if err != nil {
 		return library.Game{}, err
 	}
+	// Compare resolved paths so the same executable reached through a symlink
+	// or a ".." alias cannot be added twice under different ids.
+	key := resolvedPath(spec.Executable)
 	for _, e := range entries {
-		if e.Spec.Executable == spec.Executable {
+		if resolvedPath(e.Spec.Executable) == key {
 			return library.Game{}, fmt.Errorf("%s is already in the library", e.Spec.Title)
 		}
 	}
@@ -229,14 +241,35 @@ func DetectPlatform(path string) string {
 	return ""
 }
 
+// canonicalPlatform maps a client-supplied platform label to the spelling used
+// throughout the daemon. It also tolerates the casing of older registry files.
+// An unrecognised value returns the empty string.
+func canonicalPlatform(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "linux":
+		return "Linux"
+	case "windows":
+		return "Windows"
+	default:
+		return ""
+	}
+}
+
 func normalizePlatform(path, chosen string) string {
 	if p := DetectPlatform(path); p != "" {
 		return p
 	}
-	if chosen != "Linux" && chosen != "Windows" {
-		return "Windows"
+	if p := canonicalPlatform(chosen); p != "" {
+		return p
 	}
-	return chosen
+	return "Windows"
+}
+
+func resolvedPath(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved
+	}
+	return path
 }
 
 func newID() string {

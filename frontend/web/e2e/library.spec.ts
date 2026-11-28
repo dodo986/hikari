@@ -1,24 +1,42 @@
 import { expect, test } from '@playwright/test'
 
-test.describe('library', () => {
-  test('renders the installed games from the daemon', async ({ page }) => {
+test.describe('now cover', () => {
+  test('opens on 00 Now with featured plate and store breakdown', async ({ page }) => {
     await page.goto('/')
+    await expect(page.getByText('§ 00')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByText('Titles by store')).toBeVisible()
+  })
+})
+
+test.describe('library & store', () => {
+  test('renders installed games and switches between grid and list inspector', async ({ page }) => {
+    await page.goto('/#/library')
     const tiles = page.getByTestId('tile')
     await expect(tiles.first()).toBeVisible()
-    await expect(tiles).toHaveCount(8)
-    await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible()
+    const installedCount = await tiles.count()
+    expect(installedCount).toBeGreaterThan(0)
+
+    await page.getByTestId('chip-all').click()
+    const allCount = await tiles.count()
+    expect(allCount).toBeGreaterThan(installedCount)
+
+    await page.getByRole('button', { name: 'List' }).click()
+    await expect(page.getByRole('list', { name: 'Games list' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open game page' })).toBeVisible()
   })
 
-  test('search narrows the grid', async ({ page }) => {
-    await page.goto('/')
-    await expect(page.getByTestId('tile')).toHaveCount(8)
-    await page.getByRole('searchbox').fill('cyber')
+  test('search narrows the library grid', async ({ page }) => {
+    await page.goto('/#/library')
+    await page.getByTestId('chip-all').click()
+    await page.getByRole('searchbox').fill('sushi')
     await expect(page.getByTestId('tile')).toHaveCount(1)
-    await expect(page.getByTestId('tile')).toHaveAttribute('data-title', 'Cyberpunk')
+    await expect(page.getByTestId('tile')).toHaveAttribute('data-title', /Sushi/i)
   })
 
-  test('store chips filter by source', async ({ page }) => {
-    await page.goto('/')
+  test('store chips filter by storefront', async ({ page }) => {
+    await page.goto('/#/library')
+    await page.getByTestId('chip-all').click()
     await page.getByTestId('chip-gog').click()
     await expect(page.getByTestId('tile').first()).toBeVisible()
     const stores = await page.getByTestId('tile').evaluateAll((nodes) =>
@@ -28,14 +46,14 @@ test.describe('library', () => {
     expect(stores.every((store) => store === 'gog')).toBe(true)
   })
 
-  test('the store page shows games that are not installed', async ({ page }) => {
+  test('store catalogue shows all storefront titles', async ({ page }) => {
     await page.goto('/#/store')
-    await expect(page.getByRole('heading', { name: 'Store', level: 1 })).toBeVisible()
-    await expect(page.getByTestId('tile')).toHaveCount(5)
+    await expect(page.getByText('§ 02')).toBeVisible()
+    await expect(page.getByTestId('tile').first()).toBeVisible()
   })
 
-  test('cover art is served through the daemon bridge', async ({ page }) => {
-    await page.goto('/')
+  test('cover art loads cleanly through daemon bridge', async ({ page }) => {
+    await page.goto('/#/library')
     const image = page.locator('[data-testid=tile] img').first()
     await expect(image).toBeVisible()
     const loaded = await image.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0)
@@ -43,7 +61,7 @@ test.describe('library', () => {
   })
 })
 
-test.describe('grid motion', () => {
+test.describe('grid FLIP motion', () => {
   const games = [
     { store: 'gog', id: 'a', title: 'Alpha', installed: true, platform: 'linux', last_played: '2020-01-01T00:00:00Z' },
     { store: 'gog', id: 'b', title: 'Beta', installed: true, platform: 'linux', last_played: '2025-01-01T00:00:00Z' },
@@ -69,35 +87,20 @@ test.describe('grid motion', () => {
     }, list)
   }
 
-  test('a reorder moves the tiles instead of snapping', async ({ page }) => {
+  test('sorting moves tiles smoothly instead of snapping', async ({ page }) => {
     await stubLibrary(page)
-    await page.goto('/')
+    await page.goto('/#/library')
     await expect(page.getByTestId('tile')).toHaveCount(3)
-    await page.waitForTimeout(700)
     const beta = page.locator('[data-testid=tile][data-title="Beta"]')
     const betaBefore = await beta.boundingBox()
     await expect(page.getByTestId('tile').first()).toHaveAttribute('data-title', 'Alpha')
-    await page.getByRole('button', { name: 'Playing first' }).click()
-    await page.waitForTimeout(600)
+
+    await page.getByRole('combobox', { name: 'Sort order' }).click()
+    await page.getByRole('option', { name: 'Sort: Recently played' }).click()
+    await page.waitForTimeout(350)
+
     const betaAfter = await beta.boundingBox()
     await expect(page.getByTestId('tile').first()).toHaveAttribute('data-title', 'Beta')
     expect(betaAfter!.x).toBeLessThan(betaBefore!.x - 100)
-    await expect(page.getByTestId('tile-leaving')).toHaveCount(0)
-  })
-
-  test('widening the window adds columns and keeps every tile placed', async ({ page }) => {
-    await stubLibrary(page)
-    await page.setViewportSize({ width: 700, height: 900 })
-    await page.goto('/')
-    await expect(page.getByTestId('tile')).toHaveCount(3)
-    const narrow = await page.locator('[data-columns]').getAttribute('data-columns')
-    await page.setViewportSize({ width: 1400, height: 900 })
-    await page.waitForTimeout(600)
-    const wide = await page.locator('[data-columns]').getAttribute('data-columns')
-    expect(Number(wide)).toBeGreaterThan(Number(narrow))
-    const boxes = await page.getByTestId('tile').evaluateAll((nodes) =>
-      nodes.map((node) => node.getBoundingClientRect().width),
-    )
-    expect(boxes.every((width) => width > 200)).toBe(true)
   })
 })

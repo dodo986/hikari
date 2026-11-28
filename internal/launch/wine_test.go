@@ -99,3 +99,21 @@ func TestBuildPlainWineSetsLibraryPath(t *testing.T) {
 		t.Fatalf("plain wine must still pass --wine, argv = %v", plan.Argv)
 	}
 }
+
+func TestSetupWineLibEnvKeepsTheGamesOwnPath(t *testing.T) {
+	t.Setenv("LD_LIBRARY_PATH", "/sys/lib")
+	bin := fakeWineTree(t, true, true)
+	root := filepath.Dir(filepath.Dir(bin))
+	env := map[string]string{
+		"LD_LIBRARY_PATH":      "/opt/custom",
+		"ORIG_LD_LIBRARY_PATH": "/opt/custom",
+	}
+	SetupWineLibEnv(config.GameSettings{}, WinePlain, bin, env)
+	want := filepath.Join(root, "lib64") + ":" + filepath.Join(root, "lib") + ":/opt/custom"
+	if got := env["LD_LIBRARY_PATH"]; got != want {
+		t.Fatalf("LD_LIBRARY_PATH = %q, want %q", got, want)
+	}
+	if got := env["ORIG_LD_LIBRARY_PATH"]; got != "/opt/custom" {
+		t.Fatalf("ORIG_LD_LIBRARY_PATH = %q, want the game's value", got)
+	}
+}

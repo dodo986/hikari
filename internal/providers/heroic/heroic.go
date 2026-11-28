@@ -64,6 +64,10 @@ var runnerToStore = map[string]string{
 
 func (i *Importer) List(ctx context.Context) ([]library.Game, error) {
 	games := map[string]library.Game{}
+	// convert() drops DLCs, but installed.json still lists them. Remember
+	// their keys so the install merge does not resurrect them as phantom
+	// standalone games titled with a raw app id.
+	dlc := map[string]bool{}
 
 	for cacheFile, runner := range map[string]string{
 		"legendary_library.json": "legendary",
@@ -76,6 +80,9 @@ func (i *Importer) List(ctx context.Context) ([]library.Game, error) {
 			continue
 		}
 		for _, e := range entries {
+			if store, ok := runnerToStore[runner]; ok && e.IsDLCCheck() && e.AppName != "" {
+				dlc[store+"/"+e.AppName] = true
+			}
 			g, ok := i.convert(e, runner)
 			if !ok {
 				continue
@@ -84,9 +91,9 @@ func (i *Importer) List(ctx context.Context) ([]library.Game, error) {
 		}
 	}
 
-	i.mergeLegendaryInstalled(games)
-	i.mergeGOGInstalled(games)
-	i.mergeNileInstalled(games)
+	i.mergeLegendaryInstalled(games, dlc)
+	i.mergeGOGInstalled(games, dlc)
+	i.mergeNileInstalled(games, dlc)
 
 	out := make([]library.Game, 0, len(games))
 	for _, g := range games {
@@ -217,7 +224,7 @@ func (s *heroicSize) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (i *Importer) mergeLegendaryInstalled(games map[string]library.Game) {
+func (i *Importer) mergeLegendaryInstalled(games map[string]library.Game, dlc map[string]bool) {
 	b, err := os.ReadFile(filepath.Join(i.root, "legendaryConfig", "legendary", "installed.json"))
 	if err != nil {
 		return
@@ -234,6 +241,9 @@ func (i *Importer) mergeLegendaryInstalled(games map[string]library.Game) {
 	}
 	for app, meta := range installed {
 		key := library.StoreEpic + "/" + app
+		if dlc[key] {
+			continue
+		}
 		if g, ok := games[key]; ok {
 			g.Installed = true
 			if g.InstallPath == "" {
@@ -252,7 +262,7 @@ func (i *Importer) mergeLegendaryInstalled(games map[string]library.Game) {
 	}
 }
 
-func (i *Importer) mergeGOGInstalled(games map[string]library.Game) {
+func (i *Importer) mergeGOGInstalled(games map[string]library.Game, dlc map[string]bool) {
 	b, err := os.ReadFile(filepath.Join(i.root, "gog_store", "installed.json"))
 	if err != nil {
 		return
@@ -274,6 +284,9 @@ func (i *Importer) mergeGOGInstalled(games map[string]library.Game) {
 			continue
 		}
 		key := library.StoreGOG + "/" + meta.AppName
+		if dlc[key] {
+			continue
+		}
 		if g, ok := games[key]; ok {
 			g.Installed = true
 			if g.InstallPath == "" {
@@ -292,7 +305,7 @@ func (i *Importer) mergeGOGInstalled(games map[string]library.Game) {
 	}
 }
 
-func (i *Importer) mergeNileInstalled(games map[string]library.Game) {
+func (i *Importer) mergeNileInstalled(games map[string]library.Game, dlc map[string]bool) {
 	b, err := os.ReadFile(filepath.Join(i.root, "nile_config", "nile", "installed.json"))
 	if err != nil {
 		return
@@ -310,6 +323,9 @@ func (i *Importer) mergeNileInstalled(games map[string]library.Game) {
 			continue
 		}
 		key := library.StoreAmazon + "/" + meta.ID
+		if dlc[key] {
+			continue
+		}
 		if g, ok := games[key]; ok {
 			g.Installed = true
 			if g.InstallPath == "" {

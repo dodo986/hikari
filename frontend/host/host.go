@@ -29,6 +29,25 @@ func (h *Host) startup(ctx context.Context) {
 // window had already repainted.
 func (h *Host) Palette() any { return readPalette() }
 
+// DesktopTheme answers with the current Ryoku desktop theme descriptor.
+func (h *Host) DesktopTheme() DesktopTheme { return readDesktopTheme() }
+
+// OpenStyleSettings hands off to Ryoku Settings › Style when available.
+func (h *Host) OpenStyleSettings() error {
+	path, err := exec.LookPath("ryoku-shell")
+	if err != nil {
+		return errors.New("ryoku settings is not installed on this system")
+	}
+	cmd := exec.Command(path, "hub", "open", "style")
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() {
+		_ = cmd.Wait()
+	}()
+	return nil
+}
+
 func (h *Host) Daemon() (Endpoint, error) { return readEndpoint() }
 
 func (h *Host) PickFile(label string) (string, error) {

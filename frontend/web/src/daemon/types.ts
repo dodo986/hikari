@@ -99,19 +99,52 @@ export interface SecretStatusResult {
 
 export type ConnectionState = 'connecting' | 'live' | 'offline' | 'unauthorized'
 
+export type DesignStyle = 'lithic' | 'material' | 'adwaita' | 'fluent'
+export type ColourSource = 'ryoku' | 'wallpaper'
+export type ThemeMode = 'dark' | 'light' | 'follow'
+export type ContrastLevel = 'standard' | 'high'
+export type TintLevel = 'off' | 'low' | 'medium'
+
+export interface DesktopTheme {
+  design: DesignStyle
+  colours: ColourSource
+  mode: ThemeMode
+  contrast: ContrastLevel
+  tint: TintLevel
+  reduceMotion: boolean
+  gloss: boolean
+  edition?: string
+  source?: 'signature' | 'wallpaper' | 'scheme' | 'host'
+  palette?: PaletteRoles | null
+}
+
 export interface EndpointConfig {
   url: string
   token: string
   pid?: number
   palette?: PaletteRoles | null
+  desktop?: DesktopTheme | null
 }
 
 export interface PaletteRoles {
   surface?: string
   surfaceContainerLow?: string
+  surfaceContainer?: string
+  surfaceContainerHigh?: string
+  surfaceContainerHighest?: string
   onSurface?: string
   onSurfaceVariant?: string
   primary?: string
+  primaryContainer?: string
+  secondaryContainer?: string
+  onSecondaryContainer?: string
+  tertiary?: string
+  onTertiary?: string
+  onPrimary?: string
+  outline?: string
+  outlineVariant?: string
+  error?: string
+  scrim?: string
   inverseSurface?: string
   inverseOnSurface?: string
   [role: string]: string | undefined

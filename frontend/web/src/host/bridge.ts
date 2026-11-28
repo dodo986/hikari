@@ -1,4 +1,4 @@
-import type { EndpointConfig, PaletteRoles } from '../daemon/types'
+import type { DesktopTheme, EndpointConfig, PaletteRoles } from '../daemon/types'
 
 // What the window adds over a browser: native dialogs, the palette and starting
 // the daemon.
@@ -7,6 +7,7 @@ export interface HikariHost {
   pickFolder(label: string): Promise<string | null>
   openUrl(url: string): Promise<void>
   startDaemon(): Promise<void>
+  openStyleSettings?: () => Promise<void>
 }
 
 declare global {
@@ -21,7 +22,9 @@ interface WailsHostBinding {
   PickFolder(label: string): Promise<string>
   OpenUrl(url: string): Promise<void>
   StartDaemon(): Promise<void>
+  OpenStyleSettings?(): Promise<void>
   Daemon?(): Promise<EndpointConfig>
+  DesktopTheme?(): Promise<DesktopTheme>
 }
 
 // The Wails runtime carries the event bus; EventsOn returns its unsubscribe.
@@ -49,6 +52,7 @@ function host(): HikariHost | undefined {
     pickFolder: (label) => bound.PickFolder(label),
     openUrl: (url) => bound.OpenUrl(url),
     startDaemon: () => bound.StartDaemon(),
+    openStyleSettings: bound.OpenStyleSettings ? () => bound.OpenStyleSettings!() : undefined,
   }
   return window.hikari
 }
@@ -96,9 +100,23 @@ export async function liveEndpoint(): Promise<EndpointConfig> {
   return bound.Daemon()
 }
 
-// Ryoku regenerates the palette when the wallpaper changes; the host watches
-// that file and pushes the new roles here. The runtime script can land after
-// the bundle, so a missing bus is retried before giving up.
+export async function liveDesktopTheme(): Promise<DesktopTheme | undefined> {
+  const fn = bindings()?.DesktopTheme
+  return typeof fn === 'function' ? fn() : undefined
+}
+
+export function hasStyleSettings(): boolean {
+  return typeof host()?.openStyleSettings === 'function'
+}
+
+export async function openStyleSettings(): Promise<void> {
+  const open = host()?.openStyleSettings
+  if (!open) throw new Error('ryoku settings is not available in a browser')
+  await open()
+}
+
+// Ryoku regenerates the palette and shell theme when desktop settings or
+// wallpaper change; the host watches those files and pushes updates here.
 export function onPalette(handler: (roles: PaletteRoles) => void): () => void {
   let stop: (() => void) | undefined
   let timer: number | undefined
@@ -107,6 +125,26 @@ export function onPalette(handler: (roles: PaletteRoles) => void): () => void {
     if (bus) {
       stop = bus.EventsOn('palette', (payload) => {
         if (payload) handler(payload as PaletteRoles)
+      })
+      return
+    }
+    if (tries > 0) timer = window.setTimeout(() => attach(tries - 1), 200)
+  }
+  attach(20)
+  return () => {
+    if (timer !== undefined) window.clearTimeout(timer)
+    stop?.()
+  }
+}
+
+export function onDesktopTheme(handler: (theme: DesktopTheme) => void): () => void {
+  let stop: (() => void) | undefined
+  let timer: number | undefined
+  const attach = (tries: number): void => {
+    const bus = window.runtime
+    if (bus) {
+      stop = bus.EventsOn('desktop', (payload) => {
+        if (payload) handler(payload as DesktopTheme)
       })
       return
     }

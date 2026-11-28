@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -92,5 +93,18 @@ func TestExtractTgzKeepsPathsInside(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(dest), "escape")); err == nil {
 		t.Fatal("archive escaped its destination")
+	}
+}
+
+func TestExtractTgzRejectsATruncatedEntry(t *testing.T) {
+	old := maxArchiveEntryBytes
+	maxArchiveEntryBytes = 4
+	t.Cleanup(func() { maxArchiveEntryBytes = old })
+
+	file := tgz(t, map[string]string{"payload.bin": "12345678"})
+	dest := t.TempDir()
+	err := ExtractTgz(file, dest)
+	if err == nil || !strings.Contains(err.Error(), "truncated") {
+		t.Fatalf("a truncated entry must be an error, got %v", err)
 	}
 }

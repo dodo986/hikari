@@ -2,6 +2,7 @@ package heroic
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -62,6 +63,43 @@ func TestDLCSkipped(t *testing.T) {
 	for _, g := range games {
 		if g.ID == "dlc-entry-skip-me" {
 			t.Fatal("DLC entry should be skipped")
+		}
+	}
+}
+
+// installed.json lists DLCs too. They are deliberately dropped from the
+// library cache; the install merge must not add them back as games titled
+// with a raw app id.
+func TestInstalledDLCIsNotResurrected(t *testing.T) {
+	root := t.TempDir()
+	if err := os.CopyFS(root, os.DirFS(fixture)); err != nil {
+		t.Fatal(err)
+	}
+	installed := filepath.Join(root, "legendaryConfig", "legendary", "installed.json")
+	b, err := os.ReadFile(installed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var records map[string]any
+	if err := json.Unmarshal(b, &records); err != nil {
+		t.Fatal(err)
+	}
+	records["dlc-entry-skip-me"] = map[string]any{"install_path": "/games/DLC", "platform": "Windows"}
+	updated, err := json.Marshal(records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(installed, updated, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	games, err := New(root).List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range games {
+		if g.ID == "dlc-entry-skip-me" {
+			t.Fatalf("an installed DLC became a standalone game: %+v", g)
 		}
 	}
 }

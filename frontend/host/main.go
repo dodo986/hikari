@@ -42,10 +42,10 @@ func main() {
 	host := newHost()
 	err := wails.Run(&options.App{
 		Title:            "Hikari",
-		Width:            1400,
-		Height:           900,
-		MinWidth:         1000,
-		MinHeight:        700,
+		Width:            1280,
+		Height:           800,
+		MinWidth:         640,
+		MinHeight:        520,
 		BackgroundColour: &options.RGBA{R: 0, G: 0, B: 0, A: 255},
 		AssetServer:      &assetserver.Options{Handler: assetHandler()},
 		OnStartup:        host.startup,

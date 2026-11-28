@@ -57,6 +57,33 @@ func TestMigrateStateLeavesTheOriginalInPlace(t *testing.T) {
 	}
 }
 
+// The migration must not mutate the old Amethyst install. It rewrites
+// paths.json and deploy_state.json after linking them into the new tree, so
+// those two files must be real copies rather than shared inodes.
+func TestMigrateStateDoesNotRewriteTheOriginalConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	oldGame := filepath.Join(home, ".config", "AmethystModManager", "games", "Skyrim")
+	oldStaging := filepath.Join(home, "Games", "Amethyst", "Skyrim")
+	paths := `{"game_path":"/games/Skyrim","staging_path":"` + oldStaging + `"}`
+	deploy := `{"deploy_active":true,"recovery_context":{"staging_root":{"path":"` + oldStaging + `","identity":{"device":54,"inode":1}}}}`
+	writeFile(t, filepath.Join(oldGame, "paths.json"), paths)
+	writeFile(t, filepath.Join(oldGame, "deploy_state.json"), deploy)
+
+	root := t.TempDir()
+	migrateState(root, home, nil)
+
+	for name, want := range map[string]string{"paths.json": paths, "deploy_state.json": deploy} {
+		got, err := os.ReadFile(filepath.Join(oldGame, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != want {
+			t.Errorf("original %s was modified:\n got: %s\nwant: %s", name, got, want)
+		}
+	}
+}
+
 func TestStateEnvKeepsTheBackendOutOfAmethystFolders(t *testing.T) {
 	root := t.TempDir()
 	env := stateEnv(root)

@@ -50,7 +50,11 @@ func bootstrap() []byte {
 		payload["token"] = endpoint.Token
 		payload["pid"] = endpoint.PID
 	}
-	payload["palette"] = readPalette()
+	desktop := readDesktopTheme()
+	payload["desktop"] = desktop
+	if len(desktop.Palette) > 0 {
+		payload["palette"] = desktop.Palette
+	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return nil

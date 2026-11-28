@@ -1,0 +1,74 @@
+.heroGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: var(--lithic-space-s4);
+  align-items: stretch;
+}
+
+.featuredInner {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  gap: var(--lithic-space-s4);
+  align-items: start;
+}
+
+.featuredArt {
+  inline-size: 164px;
+}
+
+.featuredCopy {
+  display: grid;
+  gap: var(--lithic-space-s3);
+  min-width: 0;
+}
+
+.sentenceTitle {
+  margin: 0;
+  color: var(--lithic-fg);
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lithic-space-s2);
+  color: var(--lithic-fg2);
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lithic-space-s2);
+  padding-block-start: var(--lithic-space-s1);
+}
+
+.sideStack {
+  display: grid;
+  gap: var(--lithic-space-s4);
+  align-content: start;
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--lithic-space-s4);
+  align-items: start;
+}
+
+@media (max-width: 1020px) {
+  .heroGrid,
+  .twoCol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .featuredInner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .featuredArt {
+    max-inline-size: 180px;
+  }
+}

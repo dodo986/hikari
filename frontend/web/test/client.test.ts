@@ -137,4 +137,45 @@ describe('rpc client', () => {
     await settle()
     expect(states).toContain('offline')
   })
+
+  it('rejects pending calls synchronously and invalidates stale open attempts on retry()', async () => {
+    let resolveFirst!: (value: { url: string; token: string }) => void
+    let callCount = 0
+    const states: string[] = []
+
+    const client = new RpcClient(
+      () => {
+        callCount += 1
+        if (callCount === 1) {
+          return new Promise((resolve) => {
+            resolveFirst = resolve
+          })
+        }
+        return Promise.resolve({ url: endpoint.url, token: `t-${callCount}` })
+      },
+      (state) => states.push(state),
+    )
+
+    client.start()
+    expect(callCount).toBe(1)
+
+    // Supersede the in-flight first open() via retry().
+    client.retry()
+    await settle()
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(latest().url).toContain('token=t-2')
+
+    // Resolving the stale open() must not replace the active socket.
+    resolveFirst({ url: endpoint.url, token: 'stale' })
+    await settle()
+    expect(FakeSocket.instances).toHaveLength(1)
+
+    latest().accept()
+    expect(client.connection).toBe('live')
+
+    // Pending calls must reject immediately when retry() invalidates the current socket.
+    const inflight = client.call('library.list')
+    client.retry()
+    await expect(inflight).rejects.toThrow('connection reset')
+  })
 })

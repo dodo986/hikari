@@ -1,29 +1,41 @@
 import { useEffect, useState } from 'react'
-import { Badge } from './Badge'
-import { Button } from './Button'
-import { Pill } from './Pill'
-import { Panel } from './Panel'
-import { TextInput } from './TextInput'
-import { optiDetect, optiInstall, optiRemove, optiReleases } from '../daemon/api'
-import type { Key } from '../daemon/api'
+import { optiDetect, optiInstall, optiRemove, optiReleases, type Key } from '../daemon/api'
 import type { OptiStatus } from '../daemon/types'
 import { useT } from '../i18n/t'
-import styles from './OptiPanel.module.css'
 import { errorMessage } from '../lib/errors'
+import { Claim } from './lithic/Claim'
+import { requestConfirm } from './lithic/confirmStore'
+import { Disclosure } from './lithic/Disclosure'
+import { pushNotice } from './lithic/notices'
+import { Picker } from './lithic/Picker'
+import { Plaque } from './lithic/Plaque'
+import { Segmented } from './lithic/Segmented'
+import { Slab } from './lithic/Slab'
+import { TextField } from './lithic/TextField'
+import { Toggle } from './lithic/Toggle'
 
-interface OptiPanelProps {
+export interface OptiPanelProps {
   gameKey_: Key
   status: OptiStatus | null
   installed: boolean
+  hasPrimaryGold?: boolean
   onNote: (note: string) => void
   onFailed: (message: string) => void
   onChanged: () => void
 }
 
 const HOOKS = ['dxgi.dll', 'winmm.dll', 'version.dll', 'd3d12.dll']
-const UPSCALERS = ['auto', 'fsr', 'xess', 'dlss']
+const UPSCALERS = ['auto', 'fsr', 'xess', 'dlss'] as const
 
-export function OptiPanel({ gameKey_: key, status, installed, onNote, onFailed, onChanged }: OptiPanelProps) {
+export function OptiPanel({
+  gameKey_,
+  status,
+  installed,
+  hasPrimaryGold = true,
+  onNote,
+  onFailed,
+  onChanged,
+}: OptiPanelProps) {
   const t = useT()
   const [gpu, setGpu] = useState('')
   const [latest, setLatest] = useState('')
@@ -32,7 +44,7 @@ export function OptiPanel({ gameKey_: key, status, installed, onNote, onFailed, 
   const [busy, setBusy] = useState(false)
   const [tag, setTag] = useState('')
   const [hook, setHook] = useState(HOOKS[0]!)
-  const [upscaler, setUpscaler] = useState('auto')
+  const [upscaler, setUpscaler] = useState<string>('auto')
   const [framegen, setFramegen] = useState(false)
 
   useEffect(() => {
@@ -53,7 +65,7 @@ export function OptiPanel({ gameKey_: key, status, installed, onNote, onFailed, 
     setBusy(true)
     try {
       await optiInstall(
-        key,
+        gameKey_,
         advanced
           ? {
               tag: tag.trim() || latest,
@@ -64,8 +76,9 @@ export function OptiPanel({ gameKey_: key, status, installed, onNote, onFailed, 
             }
           : {},
       )
-      onNote(t('OptiScaler installing'))
       setPhase('starting')
+      pushNotice({ tone: 'becoming', title: t('OptiScaler installing') })
+      onNote(t('OptiScaler installing'))
       onChanged()
     } catch (error) {
       onFailed(errorMessage(error))
@@ -76,9 +89,17 @@ export function OptiPanel({ gameKey_: key, status, installed, onNote, onFailed, 
 
   const remove = async () => {
     if (busy) return
+    const ok = await requestConfirm({
+      title: t('Remove OptiScaler?'),
+      body: t('OptiScaler files in the game directory will be removed.'),
+      confirmLabel: t('Remove OptiScaler'),
+      danger: true,
+    })
+    if (!ok) return
     setBusy(true)
     try {
-      await optiRemove(key)
+      await optiRemove(gameKey_)
+      pushNotice({ tone: 'idle', title: t('OptiScaler removed') })
       onNote('')
       onChanged()
     } catch (error) {
@@ -91,97 +112,119 @@ export function OptiPanel({ gameKey_: key, status, installed, onNote, onFailed, 
   const on = status?.installed ?? false
 
   return (
-    <Panel
+    <Slab
       title={t('OptiScaler')}
-      note={t('Clean-room upscaling and frame generation, installed beside the game executable.')}
+      subtitle={t('Clean-room upscaling and frame generation, placed beside the game executable.')}
+      actions={
+        <Claim tone={on ? 'alive' : 'idle'}>
+          {on ? t('Installed') : t('Not installed')}
+        </Claim>
+      }
     >
-      <div className={styles.stack}>
-        <div className={styles.status}>
-          <Badge accent={on}>{on ? t('INSTALLED') : t('NOT INSTALLED')}</Badge>
-          {status?.version ? <Badge>{status.version}</Badge> : null}
-          {status?.injection_dll ? <Badge>{status.injection_dll}</Badge> : null}
-          <span className={styles.spacer} />
-          {gpu ? <span className={styles.gpu}>{`${t('Detected GPU')}: ${gpu}`}</span> : null}
+      <div style={{ display: 'grid', gap: 'var(--lithic-space-s3)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--lithic-space-s2)' }}>
+          {status?.version ? <Claim mono>{status.version}</Claim> : null}
+          {status?.injection_dll ? <Claim mono>{status.injection_dll}</Claim> : null}
+          {gpu ? (
+            <span className="l-type-caption" style={{ color: 'var(--lithic-fg3)' }}>
+              {`${t('Detected GPU')}: ${gpu}`}
+            </span>
+          ) : null}
         </div>
 
         {status?.launch_options ? (
-          <p className={styles.launch}>
-            {`${t("Set this in Steam's launch options for this game")}:`}
-            <br />
-            {status.launch_options}
-          </p>
+          <div
+            className="l-cut"
+            style={{
+              ['--l-cut' as string]: 'var(--lithic-cut-small)',
+              ['--l-fill' as string]: 'var(--lithic-stone1)',
+              ['--l-stroke' as string]: 'var(--lithic-vein)',
+              ['--l-stroke-width' as string]: '1px',
+              padding: '10px 12px',
+            }}
+          >
+            <p className="l-type-caption" style={{ margin: '0 0 4px', color: 'var(--lithic-fg2)' }}>
+              {t("Set this in Steam's launch options for this game:")}
+            </p>
+            <code className="l-type-mono">{status.launch_options}</code>
+          </div>
         ) : null}
 
-        <div className={styles.actions}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--lithic-space-s2)' }}>
           {on ? (
-            <Button size="small" busy={busy} onClick={() => void remove()}>
-              {t('Remove')}
-            </Button>
+            <Plaque kind="dangerLine" size="small" icon="delete" busy={busy} onClick={() => void remove()}>
+              {t('Remove OptiScaler')}
+            </Plaque>
           ) : (
-            <Button
+            <Plaque
+              kind={hasPrimaryGold ? 'tonal' : 'gold'}
               size="small"
-              variant="primary"
+              icon="auto_fix_high"
               disabled={!installed}
               busy={busy}
               onClick={() => void install(false)}
             >
               {t('Enable OptiScaler')}
-            </Button>
+            </Plaque>
           )}
-          <Button size="small" onClick={() => setOpen((value) => !value)}>
-            {open ? t('Hide options') : t('Options')}
-          </Button>
-          {phase ? <span className={styles.phase}>{phase}</span> : null}
+          {phase ? (
+            <span className="l-type-mono" style={{ color: 'var(--lithic-fg3)' }}>
+              {phase}
+            </span>
+          ) : null}
         </div>
 
-        {open ? (
-          <div className={styles.advanced}>
-            <div className={styles.row}>
-              <span className={styles.label}>{t('Version')}</span>
-              <TextInput
-                label={t('Version')}
-                value={tag}
-                onValue={setTag}
-                placeholder={latest || 'latest'}
-                className={styles.version}
-              />
-            </div>
-            <div className={styles.pills}>
-              <span className={styles.label}>{t('Hook')}</span>
-              {HOOKS.map((name) => (
-                <Pill key={name} on={hook === name} onSelect={() => setHook(name)}>
-                  {name}
-                </Pill>
-              ))}
-            </div>
-            <div className={styles.pills}>
-              <span className={styles.label}>{t('Upscaler')}</span>
-              {UPSCALERS.map((name) => (
-                <Pill key={name} on={upscaler === name} onSelect={() => setUpscaler(name)}>
-                  {name}
-                </Pill>
-              ))}
-            </div>
-            <div className={styles.pills}>
-              <Pill on={framegen} onSelect={() => setFramegen((value) => !value)}>
-                {t('Frame generation')}
-              </Pill>
-              {framegen ? (
-                <span className={styles.hint}>{t('input fsrfg (works on every GPU)')}</span>
-              ) : null}
-            </div>
-            <Button
+        <Disclosure
+          label={t('Custom installation options')}
+          open={open}
+          onOpenChange={setOpen}
+        >
+          <TextField
+            label={t('Version tag')}
+            value={tag}
+            onChange={setTag}
+            placeholder={latest || 'latest'}
+            mono
+          />
+          <div style={{ display: 'grid', gap: '6px' }}>
+            <span className="l-type-label" style={{ color: 'var(--lithic-fg2)' }}>
+              {t('Injection DLL')}
+            </span>
+            <Picker
+              value={hook}
+              options={HOOKS.map((name) => ({ value: name, label: name }))}
+              onChange={setHook}
+              ariaLabel={t('Injection DLL')}
+            />
+          </div>
+          <div style={{ display: 'grid', gap: '6px' }}>
+            <span className="l-type-label" style={{ color: 'var(--lithic-fg2)' }}>
+              {t('Preferred upscaler')}
+            </span>
+            <Segmented
+              value={upscaler}
+              options={UPSCALERS.map((name) => ({ value: name, label: name.toUpperCase() }))}
+              onChange={setUpscaler}
+              ariaLabel={t('Preferred upscaler')}
+            />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--lithic-space-s3)' }}>
+            <Toggle checked={framegen} onChange={setFramegen} label={t('Frame generation')} />
+            <span className="l-type-body">{t('Frame generation (fsrfg)')}</span>
+          </div>
+          <div>
+            <Plaque
+              kind="line"
               size="small"
-              variant="primary"
               disabled={!installed}
               busy={busy}
               onClick={() => void install(true)}
             >
               {t('Install with these options')}
-            </Button>
+            </Plaque>
           </div>
-        ) : null}
+        </Disclosure>
       </div>
-    </Panel>
+    </Slab>
   )
 }

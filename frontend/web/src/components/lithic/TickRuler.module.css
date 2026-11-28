@@ -1,0 +1,44 @@
+.ruler {
+  position: relative;
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  block-size: 9px;
+}
+
+.line {
+  inline-size: 100%;
+  block-size: 1px;
+  background: var(--lithic-vein);
+  transform-origin: left center;
+  animation: l-ruler-draw 380ms var(--lithic-motion-out-cubic) backwards;
+}
+
+:root[dir="rtl"] .line {
+  transform-origin: right center;
+}
+
+.tickStart,
+.tickEnd,
+.marker {
+  position: absolute;
+  inset-block-start: 0;
+  inline-size: 1px;
+  block-size: 9px;
+  background: var(--lithic-edge);
+  transition: opacity var(--lithic-motion-quick) var(--lithic-motion-curve);
+}
+
+.tickStart {
+  inset-inline-start: 0;
+}
+
+.tickEnd {
+  inset-inline-end: 0;
+}
+
+.marker {
+  inline-size: 2px;
+  background: var(--lithic-gold);
+  transition: inset-inline-start var(--lithic-motion-quick) var(--lithic-motion-curve);
+}

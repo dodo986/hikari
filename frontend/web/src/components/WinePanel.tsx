@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Badge } from './Badge'
-import { Button } from './Button'
-import { Panel } from './Panel'
 import { installWine, removeWine, wineReleases, wineVersions } from '../daemon/api'
 import { rpc } from '../daemon/link'
 import type { WineRelease, WineVersion } from '../daemon/types'
 import { useT } from '../i18n/t'
-import styles from './WinePanel.module.css'
 import { errorMessage } from '../lib/errors'
 import { formatBytes } from '../lib/format'
+import { BladeProgress } from './lithic/Blade'
+import { Claim } from './lithic/Claim'
+import { requestConfirm } from './lithic/confirmStore'
+import { Disclosure } from './lithic/Disclosure'
+import { pushNotice } from './lithic/notices'
+import { Plaque } from './lithic/Plaque'
+import { Slab } from './lithic/Slab'
+import { RowList, Tablet } from './lithic/Tablet'
 
-interface WinePanelProps {
+export interface WinePanelProps {
   onEnginesChanged: () => void
 }
 
@@ -20,6 +24,7 @@ export function WinePanel({ onEnginesChanged }: WinePanelProps) {
   const [releases, setReleases] = useState<WineRelease[]>([])
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState('')
+  const [percent, setPercent] = useState<number | null>(null)
   const [bad, setBad] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -33,35 +38,46 @@ export function WinePanel({ onEnginesChanged }: WinePanelProps) {
 
   useEffect(() => {
     const off = rpc.on('wine.progress', (params) => {
-      const event = params as { tag?: string; phase?: string; percent?: number; done?: boolean; error?: string; name?: string }
+      const event = params as {
+        tag?: string
+        phase?: string
+        percent?: number
+        done?: boolean
+        error?: string
+        name?: string
+      }
       setBad(Boolean(event.error))
       if (event.done) {
         setBusy(false)
-        setStatus(event.error ? event.error : `${t('Installed')} ${event.name ?? event.tag ?? ''}`.trim())
+        setPercent(null)
+        const text = event.error ? event.error : `${t('Installed')} ${event.name ?? event.tag ?? ''}`.trim()
+        setStatus(text)
+        pushNotice({
+          tone: event.error ? 'failed' : 'alive',
+          title: text,
+        })
         load()
         onEnginesChanged()
         return
       }
       if (event.error) {
-        // An error without a done flag would leave every Install button dead.
         setBusy(false)
+        setPercent(null)
         setStatus(event.error)
         return
       }
-      const percent = typeof event.percent === 'number' ? `${Math.round(event.percent)}%` : ''
-      setStatus([event.phase, percent, event.tag ? `· ${event.tag}` : ''].filter(Boolean).join(' '))
+      setPercent(typeof event.percent === 'number' ? event.percent : null)
+      const pctText = typeof event.percent === 'number' ? `${Math.round(event.percent)}%` : ''
+      setStatus([event.phase, pctText, event.tag].filter(Boolean).join(' · '))
     })
     return off
   }, [onEnginesChanged, t])
 
-  const toggleReleases = async () => {
-    if (open) {
-      setOpen(false)
-      return
-    }
-    setOpen(true)
+  const onToggleReleases = async (next: boolean) => {
+    setOpen(next)
+    if (!next || releases.length > 0) return
     setBad(false)
-    setStatus(t('loading releases…'))
+    setStatus(t('Loading releases...'))
     try {
       const result = await wineReleases()
       setReleases((result.releases ?? []).slice(0, 8))
@@ -76,7 +92,7 @@ export function WinePanel({ onEnginesChanged }: WinePanelProps) {
     if (busy) return
     setBusy(true)
     setBad(false)
-    setStatus(t('starting'))
+    setStatus(t('Starting download'))
     try {
       await installWine(release.tag)
     } catch (error) {
@@ -88,11 +104,21 @@ export function WinePanel({ onEnginesChanged }: WinePanelProps) {
 
   const remove = async (version: WineVersion) => {
     if (busy) return
+    const ok = await requestConfirm({
+      title: t('Remove Wine build?'),
+      body: t('Remove {name} from Hikari? Games configured to use it will fall back to system Wine.', {
+        name: version.name,
+      }),
+      confirmLabel: t('Remove build'),
+      danger: true,
+    })
+    if (!ok) return
     setBusy(true)
     setBad(false)
     try {
       await removeWine(version.name)
-      setStatus(`${t('Removed')} ${version.name}`)
+      pushNotice({ tone: 'idle', title: `${t('Removed')} ${version.name}` })
+      setStatus('')
       load()
       onEnginesChanged()
     } catch (error) {
@@ -104,47 +130,72 @@ export function WinePanel({ onEnginesChanged }: WinePanelProps) {
   }
 
   return (
-    <Panel
-      title={t('Wine & Proton')}
-      note={t('Builds Hikari can run games with, and one-click Proton downloads from the same releases Heroic uses.')}
+    <Slab
+      title={t('Installed builds')}
+      subtitle={t('Compatibility layers Hikari can launch Windows titles with.')}
     >
-      <p className={styles.mark}>{t('INSTALLED')}</p>
-      {versions.length === 0 ? <p className={styles.empty}>{t('none found')}</p> : null}
-      <div className={styles.list}>
-        {versions.map((version) => (
-          <div className={styles.row} key={version.bin}>
-            <span className={styles.name}>{version.name}</span>
-            <Badge>{version.type === 'proton' ? t('PROTON') : t('WINE')}</Badge>
-            <Badge accent={version.source === 'hikari'}>{(version.source || 'system').toUpperCase()}</Badge>
-            {version.source === 'hikari' ? (
-              <Button size="small" busy={busy} onClick={() => void remove(version)}>
-                {t('Remove')}
-              </Button>
-            ) : null}
-          </div>
-        ))}
-      </div>
-
-      <div className={styles.actions}>
-        <Button size="small" onClick={() => void toggleReleases()}>
-          {open ? t('Hide downloads') : t('Download Proton')}
-        </Button>
-        <span className={bad ? styles.error : styles.status}>{status}</span>
-      </div>
-
-      {open ? (
-        <div className={styles.list}>
-          {releases.map((release) => (
-            <div className={styles.row} key={release.tag}>
-              <span className={styles.name}>{`${release.tag}  ·  ${release.variant}`}</span>
-              <span className={styles.size}>{formatBytes(release.size)}</span>
-              <Button size="small" busy={busy} onClick={() => void download(release)}>
-                {t('Install')}
-              </Button>
-            </div>
+      {versions.length === 0 ? (
+        <p className="l-type-body" style={{ margin: 0, color: 'var(--lithic-fg3)' }}>
+          {t('No compatibility builds detected.')}
+        </p>
+      ) : (
+        <RowList ariaLabel={t('Installed Wine builds')}>
+          {versions.map((version) => (
+            <Tablet
+              key={version.bin}
+              compact
+              icon={version.type === 'proton' ? 'terminal' : 'build'}
+              title={version.name}
+              subtitle={version.bin}
+              badge={
+                <Claim tone={version.source === 'hikari' ? 'alive' : 'idle'} flake={false} mono>
+                  {`${version.type === 'proton' ? t('Proton') : t('Wine')} · ${version.source || 'system'}`}
+                </Claim>
+              }
+              trailing={
+                version.source === 'hikari' ? (
+                  <Plaque kind="dangerLine" size="small" disabled={busy} onClick={() => void remove(version)}>
+                    {t('Remove')}
+                  </Plaque>
+                ) : undefined
+              }
+            />
           ))}
-        </div>
+        </RowList>
+      )}
+
+      {busy && percent !== null ? <BladeProgress value={percent} tone="becoming" /> : null}
+      {status ? (
+        <p
+          className="l-type-caption"
+          style={{ margin: 0, color: bad ? 'var(--lithic-jasper)' : 'var(--lithic-fg2)' }}
+        >
+          {status}
+        </p>
       ) : null}
-    </Panel>
+
+      <Disclosure
+        label={t('Download Proton builds')}
+        meta={releases.length ? `${releases.length} ${t('available')}` : undefined}
+        open={open}
+        onOpenChange={(next) => void onToggleReleases(next)}
+      >
+        <RowList ariaLabel={t('Available Proton releases')}>
+          {releases.map((release) => (
+            <Tablet
+              key={release.tag}
+              compact
+              title={release.tag}
+              subtitle={[release.variant, formatBytes(release.size)].filter(Boolean).join(' · ')}
+              trailing={
+                <Plaque kind="line" size="small" icon="download" busy={busy} onClick={() => void download(release)}>
+                  {t('Install')}
+                </Plaque>
+              }
+            />
+          ))}
+        </RowList>
+      </Disclosure>
+    </Slab>
   )
 }

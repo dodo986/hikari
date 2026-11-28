@@ -1,0 +1,66 @@
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background-color: var(--lithic-pane-page);
+}
+
+:root[data-l-design="lithic"] .grid {
+  background-image: radial-gradient(circle, var(--lithic-wash-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
+}
+
+.corner {
+  position: absolute;
+  inline-size: 9px;
+  block-size: 9px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.45;
+  display: none;
+}
+
+:root[data-l-design="lithic"] .corner {
+  display: block;
+}
+
+.corner::before,
+.corner::after {
+  content: "";
+  position: absolute;
+  background: var(--lithic-edge);
+}
+
+.corner::before {
+  inset-block-start: 4px;
+  inset-inline: 0;
+  block-size: 1px;
+}
+
+.corner::after {
+  inset-inline-start: 4px;
+  inset-block: 0;
+  inline-size: 1px;
+}
+
+.tl {
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+}
+
+.tr {
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+}
+
+.bl {
+  inset-block-end: 10px;
+  inset-inline-start: 10px;
+}
+
+.br {
+  inset-block-end: 10px;
+  inset-inline-end: 10px;
+}

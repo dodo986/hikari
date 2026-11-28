@@ -1,190 +1,210 @@
 .rail {
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
-  width: var(--rail-w);
-  flex: 0 0 var(--rail-w);
-  padding: var(--s4);
-  background: var(--paper-lift);
-  border-inline-end: var(--border) solid var(--line-soft);
+  align-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block-start: var(--lithic-size-rail-home-top);
+  padding-block-end: var(--lithic-space-s3);
+  padding-inline: var(--lithic-space-s2);
+  gap: var(--lithic-space-s4);
+  user-select: none;
 }
 
-.brand {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  margin-inline-start: var(--s2);
-  margin-bottom: var(--s4);
+.homeRing {
+  --l-cut: var(--lithic-cut-mid);
+  flex: 0 0 auto;
 }
 
-.brandName {
-  font-family: var(--font-display);
-  font-size: var(--f-body);
-  font-weight: 500;
-  letter-spacing: var(--track-label);
-  color: var(--ink);
+.homeBtn {
+  --l-cut: var(--lithic-cut-mid);
+  --l-fill: var(--lithic-stone2);
+  --l-stroke: var(--lithic-vein);
+  --l-stroke-width: var(--lithic-size-hairline);
+  display: grid;
+  place-items: center;
+  inline-size: var(--lithic-size-rail-home-expanded);
+  block-size: var(--lithic-size-rail-home-expanded);
+  text-decoration: none;
+  transition: transform var(--lithic-motion-hover-in) var(--lithic-motion-out-cubic);
 }
 
-.brandMark {
-  font-family: var(--font-ui);
-  font-size: var(--f-tiny);
-  letter-spacing: var(--track-mark);
-  color: var(--ink-faint);
+.homeBtn:hover {
+  --l-stroke: var(--lithic-edge);
+  transform: translate3d(0, -1px, 0);
+}
+
+.homeBtn:active {
+  transform: translate3d(0, 1px, 0) scale(0.95);
+  transition-duration: var(--lithic-motion-press);
+}
+
+.homeBtn svg path,
+.homeBtn svg polygon {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 280ms var(--lithic-motion-out-cubic);
+}
+
+.homeBtn:hover svg polygon:nth-child(2) {
+  transform: rotate(45deg) scale(1.04);
+}
+
+.homeBtn:hover svg polygon:nth-child(3) {
+  transform: rotate(-45deg) scale(1.14);
 }
 
 .nav {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--s1);
-}
-
-.fold {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  height: calc(var(--f-tiny) + var(--s3) * 2);
-}
-
-.foldRule {
-  flex: 1;
-  height: var(--border);
-  background: var(--line-soft);
-}
-
-.foldLabel {
-  font-family: var(--font-mono);
-  font-size: var(--f-tiny);
-  letter-spacing: var(--track-label);
-  color: var(--ink-muted);
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  height: 36px;
-  padding: 0 var(--s3);
-  border-radius: var(--radius-pill);
-  color: var(--ink-dim);
-  text-decoration: none;
-  transition: background var(--snap) var(--ease), color var(--snap) var(--ease);
-}
-
-.item:hover {
-  background: var(--tint-10);
-}
-
-.item[data-active='true'] {
-  background: var(--tint-16);
-  color: var(--ink);
-}
-
-.item:focus-visible {
-  outline: var(--border) solid var(--bone);
-  outline-offset: -1px;
-}
-
-.glyph {
-  width: 20px;
-  font-family: var(--font-icon);
-  font-size: var(--f-icon);
-  font-weight: 500;
-  line-height: 1;
-  text-align: center;
-  color: var(--ink-muted);
-  font-feature-settings: 'liga';
-  transition: color var(--snap) var(--ease);
-}
-
-.item[data-active='true'] .glyph {
-  color: var(--ink);
-}
-
-.label {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-ui);
-  font-size: var(--f-body);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.item[data-active='true'] .label {
-  font-weight: 500;
-}
-
-.badge {
-  font-family: var(--font-mono);
-  font-size: var(--f-tiny);
-  color: var(--ink-faint);
-}
-
-.item[data-active='true'] .badge {
-  color: var(--ink-dim);
-}
-
-.marker {
-  position: absolute;
-  top: 0;
-  inset-inline-start: var(--s1);
-  width: 5px;
-  height: 5px;
-  border-radius: var(--radius-pill);
-  background: var(--sun);
-  opacity: 0;
-  pointer-events: none;
-  /* Travel is a transform: the rail does not relayout on every navigation. */
-  transition:
-    transform 260ms cubic-bezier(0.33, 1, 0.68, 1),
-    opacity 120ms linear;
-}
-
-.marker[data-visible='true'] {
-  opacity: 1;
+  flex: 1 1 auto;
+  align-items: stretch;
+  inline-size: 100%;
+  gap: var(--lithic-size-rail-tile-gap);
 }
 
 .spacer {
-  flex: 1;
+  flex: 1 1 auto;
 }
 
-.card {
+.divider {
+  inline-size: 60%;
+  block-size: 1px;
+  margin-inline: auto;
+  background: var(--lithic-vein);
+  margin-block: var(--lithic-space-s1);
+}
+
+.selSlab {
+  --l-cut: var(--lithic-cut-mid);
+  --l-fill: var(--lithic-sel);
+  --l-stroke: transparent;
+  --l-stroke-width: 0px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform;
+  transition:
+    transform 210ms cubic-bezier(0.22, 1.12, 0.36, 1),
+    inline-size 210ms var(--lithic-motion-out-cubic),
+    block-size 210ms var(--lithic-motion-out-cubic);
+}
+
+.destRing {
+  --l-cut: var(--lithic-cut-mid);
+  position: relative;
+  z-index: 2;
+  display: flex;
+}
+
+.dest {
+  --l-cut: var(--lithic-cut-mid);
+  --l-fill: transparent;
+  --l-stroke: transparent;
+  --l-stroke-width: 0px;
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--s1);
-  padding: var(--s3);
-  border: var(--border) solid var(--line-soft);
-  border-radius: var(--radius);
-  background: var(--tint-5);
+  align-items: center;
+  justify-content: center;
+  gap: var(--lithic-size-rail-item-label-gap);
+  inline-size: 100%;
+  min-block-size: var(--lithic-size-rail-destination-expanded);
+  padding-inline: 4px;
+  padding-block: 6px;
   text-decoration: none;
+  color: var(--lithic-fg2);
+  transition:
+    color var(--lithic-motion-quick) var(--lithic-motion-curve),
+    transform var(--lithic-motion-press) var(--lithic-motion-curve);
 }
 
-.cardMark {
-  font-family: var(--font-ui);
-  font-size: var(--f-tiny);
-  letter-spacing: var(--track-mark);
-  color: var(--ink-faint);
+.destIcon {
+  transition: transform 180ms var(--lithic-motion-out-cubic);
 }
 
-.cardValue {
-  /* A count and its word stay in reading order inside a mirrored layout. */
-  direction: ltr;
-  unicode-bidi: isolate;
-  font-family: var(--font-ui);
-  font-size: var(--f-row);
+.dest:hover:not([aria-current="page"]) {
+  --l-fill: var(--lithic-wash-hover);
+  color: var(--lithic-fg);
+}
+
+.dest:hover .destIcon {
+  transform: translate3d(0, -1px, 0) scale(1.08);
+}
+
+.dest:active {
+  transform: scale(0.95);
+}
+
+.dest[aria-current="page"] {
+  color: var(--lithic-on-sel);
+}
+
+.dest[aria-current="page"] .destIcon {
+  transform: scale(1.06);
+}
+
+.destLabel {
+  font-size: 11px;
+  line-height: 13px;
   font-weight: 500;
-  color: var(--ink);
-}
-
-.cardNote {
-  direction: ltr;
-  unicode-bidi: isolate;
-  font-family: var(--font-ui);
-  font-size: var(--f-small);
-  color: var(--ink-faint);
+  letter-spacing: 0.2px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 1279px) {
+  .homeBtn {
+    inline-size: var(--lithic-size-rail-home-medium);
+    block-size: var(--lithic-size-rail-home-medium);
+  }
+
+  .dest {
+    min-block-size: var(--lithic-size-rail-destination-medium);
+  }
+}
+
+@media (max-width: 759px) {
+  .rail {
+    flex-direction: row;
+    padding: 6px 8px;
+    gap: 4px;
+    border-block-start: var(--lithic-size-hairline) solid var(--lithic-vein);
+    background: var(--lithic-pane-side);
+  }
+
+  .homeRing,
+  .spacer,
+  .divider,
+  .hideCompact {
+    display: none;
+  }
+
+  .nav {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    gap: 4px;
+  }
+
+  .destRing {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .dest {
+    min-block-size: var(--lithic-size-rail-destination-compact);
+    gap: 2px;
+    padding: 4px 2px;
+  }
+
+  .destLabel {
+    font-size: 10px;
+    line-height: 12px;
+  }
 }

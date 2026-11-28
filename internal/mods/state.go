@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"hikari/internal/atomicfile"
 )
 
 // stateEnv points the backend at Hikari's own directories. Without it the
@@ -30,16 +32,25 @@ func migrateState(root, home string, log *slog.Logger) {
 	oldStaging := filepath.Join(home, "Games", "Amethyst")
 	newConfig := filepath.Join(env["XDG_CONFIG_HOME"], "AmethystModManager")
 	newStaging := env["MOD_MANAGER_PROFILES_DIR"]
-	for _, move := range [][2]string{{oldConfig, newConfig}, {oldStaging, newStaging}} {
-		copied, err := copyTree(move[0], move[1])
+	// Config is rewritten by the migration (and by the backend) in place, so it
+	// must be a real copy: a hardlinked file would mutate the Amethyst original.
+	// Staged mods are large and never edited, so hardlinks are safe there.
+	for _, move := range []struct {
+		src, dst string
+		link     bool
+	}{
+		{oldConfig, newConfig, false},
+		{oldStaging, newStaging, true},
+	} {
+		copied, err := copyTree(move.src, move.dst, move.link)
 		if err != nil {
 			if log != nil {
-				log.Warn("cannot migrate Amethyst state", "from", move[0], "err", err)
+				log.Warn("cannot migrate Amethyst state", "from", move.src, "err", err)
 			}
 			continue
 		}
 		if copied && log != nil {
-			log.Info("migrated Amethyst state", "from", move[0], "to", move[1])
+			log.Info("migrated Amethyst state", "from", move.src, "to", move.dst)
 		}
 	}
 	if err := rewriteStaging(filepath.Join(newConfig, "games"), oldStaging, newStaging); err != nil && log != nil {
@@ -109,7 +120,7 @@ func repairDeployState(gamesDir, stagingRoot, oldRoot string) (int, error) {
 		if err != nil {
 			return repaired, err
 		}
-		if err := os.WriteFile(file, append(updated, '\n'), 0o600); err != nil {
+		if err := atomicfile.WriteMode(file, append(updated, '\n'), 0o600); err != nil {
 			return repaired, err
 		}
 		repaired++
@@ -117,9 +128,10 @@ func repairDeployState(gamesDir, stagingRoot, oldRoot string) (int, error) {
 	return repaired, nil
 }
 
-// copyTree links src into dst, skipping work when dst already exists. It reports
-// whether anything was copied.
-func copyTree(src, dst string) (bool, error) {
+// copyTree copies src into dst, skipping work when dst already exists. When
+// link is true it hardlinks files instead of copying them, for trees too large
+// to duplicate. It reports whether anything was copied.
+func copyTree(src, dst string, link bool) (bool, error) {
 	info, err := os.Stat(src)
 	if err != nil || !info.IsDir() {
 		return false, nil
@@ -146,8 +158,10 @@ func copyTree(src, dst string) (bool, error) {
 			}
 			return os.Symlink(link, target)
 		}
-		if err := os.Link(path, target); err == nil {
-			return nil
+		if link {
+			if err := os.Link(path, target); err == nil {
+				return nil
+			}
 		}
 		return copyFile(path, target)
 	})
@@ -210,7 +224,7 @@ func rewriteStaging(gamesDir, oldRoot, newRoot string) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(file, append(updated, '\n'), 0o600); err != nil {
+		if err := atomicfile.WriteMode(file, append(updated, '\n'), 0o600); err != nil {
 			return err
 		}
 	}

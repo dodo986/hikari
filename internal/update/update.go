@@ -116,7 +116,10 @@ func (c *Checker) Check(ctx context.Context, current, commit string) (Info, erro
 		}
 	}
 	if info.Behind == 0 && !sameCommit(commit, head.Sha) {
-		info.Behind = -1
+		// The build commit is older than the page of history we fetched.
+		// Report that page length as a lower bound instead of a negative
+		// count, which clients would print as "behind -1 commits".
+		info.Behind = len(history)
 	}
 	info.Available = true
 	info.Notes = ahead

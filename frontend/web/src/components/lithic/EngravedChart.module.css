@@ -1,0 +1,92 @@
+.chart {
+  display: grid;
+  gap: var(--lithic-space-s2);
+}
+
+.plot {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--lithic-space-s3);
+  min-block-size: 96px;
+  padding-inline: var(--lithic-space-s2);
+  border-block-end: var(--lithic-size-chart-baseline) solid var(--lithic-edge);
+}
+
+.col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 4px;
+}
+
+.val {
+  color: var(--lithic-fg2);
+  text-align: center;
+  transition:
+    transform 180ms var(--lithic-motion-out-cubic),
+    color 180ms var(--lithic-motion-curve);
+}
+
+.col:hover .val {
+  transform: translate3d(0, -2px, 0);
+  color: var(--lithic-fg);
+}
+
+.barWrap {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  block-size: 64px;
+}
+
+.bar {
+  position: relative;
+  width: 100%;
+  min-height: 4px;
+  border-block-start: var(--lithic-size-chart-line) solid var(--chart-accent, var(--l-tone-color, var(--lithic-gold)));
+  background-color: color-mix(in srgb, var(--chart-accent, var(--l-tone-color, var(--lithic-gold))) 14%, transparent);
+  transform-origin: bottom center;
+  animation: l-bar-rise 360ms var(--lithic-motion-out-cubic) calc(var(--bar-idx, 0) * 35ms) backwards;
+  transition: height 320ms var(--lithic-motion-out-cubic);
+}
+
+.col:hover .bar:not(.barEmpty) {
+  background-color: color-mix(in srgb, var(--chart-accent, var(--l-tone-color, var(--lithic-gold))) 24%, transparent);
+}
+
+.barEmpty {
+  min-height: 0;
+  border-block-start: none;
+}
+
+.tickRow {
+  display: flex;
+  gap: var(--lithic-size-s3, var(--lithic-space-s3));
+  padding-inline: var(--lithic-space-s2);
+}
+
+.labelCol {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding-block-start: 6px;
+  text-align: center;
+  color: var(--lithic-fg3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.labelCol::before {
+  content: "";
+  position: absolute;
+  inset-block-start: -8px;
+  inset-inline-start: 50%;
+  inline-size: 1px;
+  block-size: var(--lithic-size-chart-tick);
+  background: var(--lithic-edge);
+}

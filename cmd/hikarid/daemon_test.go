@@ -310,6 +310,35 @@ func TestLocalGamesRoundTrip(t *testing.T) {
 	}
 }
 
+// The window sends lowercase platform labels; the CLI sends title-case.
+// Both must reach game.add_local without a validation error.
+func TestAddLocalAcceptsWindowPlatformValues(t *testing.T) {
+	_, client := startDaemon(t)
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		given string
+		want  string
+	}{
+		{"linux", "Linux"},
+		{"windows", "Windows"},
+	} {
+		exe := filepath.Join(dir, tc.given+".bin")
+		if err := os.WriteFile(exe, []byte("hello"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		var g library.Game
+		if err := client.Call("game.add_local", map[string]any{
+			"title": tc.given, "executable": exe, "platform": tc.given,
+		}, &g); err != nil {
+			t.Errorf("platform %q rejected: %v", tc.given, err)
+			continue
+		}
+		if g.Platform != tc.want {
+			t.Errorf("platform %q: got %q, want %q", tc.given, g.Platform, tc.want)
+		}
+	}
+}
+
 func TestLaunchOptionInDryRun(t *testing.T) {
 	_, client := startDaemon(t)
 	var res struct {

@@ -1,0 +1,65 @@
+.colophon {
+  margin-block-start: auto;
+  padding-inline: var(--lithic-size-work-content-inset);
+  padding-block-start: var(--lithic-space-s5);
+  padding-block-end: var(--lithic-space-s4);
+  display: grid;
+  gap: var(--lithic-space-s3);
+}
+
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lithic-space-s4);
+}
+
+.left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lithic-space-s3);
+  color: var(--lithic-fg3);
+}
+
+.motto {
+  color: var(--lithic-fg2);
+}
+
+.kanji {
+  font-family: var(--lithic-font-jp);
+  font-size: 11px;
+  color: var(--lithic-fg3);
+}
+
+.right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lithic-space-s4);
+  color: var(--lithic-fg3);
+}
+
+.keys {
+  color: var(--lithic-fg3);
+}
+
+.barcode {
+  color: var(--lithic-fg3);
+  opacity: 0.72;
+  transition:
+    opacity var(--lithic-motion-quick) var(--lithic-motion-curve),
+    color var(--lithic-motion-quick) var(--lithic-motion-curve);
+}
+
+.barcode:hover {
+  opacity: 1;
+  color: var(--lithic-fg2);
+}
+
+@media (max-width: 759px) {
+  .colophon {
+    padding-inline: var(--lithic-space-s4);
+  }
+}

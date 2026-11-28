@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"hikari/internal/library"
@@ -45,11 +46,11 @@ func libraryFolders(root string) []string {
 	vdfPath := filepath.Join(root, "steamapps", "libraryfolders.vdf")
 	b, err := os.ReadFile(vdfPath)
 	if err != nil {
-		return nil
+		return fallbackSteamapps(root)
 	}
 	doc, err := parseVDF(string(b))
 	if err != nil {
-		return nil
+		return fallbackSteamapps(root)
 	}
 	var out []string
 	for _, folder := range vdfMaps(doc, "libraryfolders") {
@@ -61,7 +62,19 @@ func libraryFolders(root string) []string {
 			out = append(out, path)
 		}
 	}
+	if len(out) == 0 {
+		return fallbackSteamapps(root)
+	}
 	return out
+}
+
+// fallbackSteamapps covers a fresh or partially written Steam root: the
+// manifests are already there but libraryfolders.vdf is missing or unreadable.
+func fallbackSteamapps(root string) []string {
+	if st, err := os.Stat(filepath.Join(root, "steamapps")); err == nil && st.IsDir() {
+		return []string{root}
+	}
+	return nil
 }
 
 func (p *Provider) List(ctx context.Context) ([]library.Game, error) {
@@ -127,7 +140,7 @@ func parseManifest(path, lib string) (library.Game, bool) {
 	}
 	installPath := filepath.Join(lib, "steamapps", "common", installdir)
 	g.InstallPath = installPath
-	g.Installed = vdfString(appState, "StateFlags") == "4"
+	g.Installed = stateFlagsInstalled(vdfString(appState, "StateFlags"))
 	if st, err := os.Stat(installPath); g.Installed && (err != nil || !st.IsDir()) {
 		g.Installed = false
 	}
@@ -173,6 +186,15 @@ func cacheImage(dir string, names ...string) string {
 func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
+}
+
+// StateFlags is a bitmask: 4 means fully installed, while 2 (update
+// required), 256/512/1024 (update activity) and others can be set at the same
+// time. Requiring the value to be exactly 4 hides installed games that need an
+// update.
+func stateFlagsInstalled(value string) bool {
+	flags, err := strconv.Atoi(strings.TrimSpace(value))
+	return err == nil && flags&4 != 0
 }
 
 func LaunchOptions(hookDLL string) string {

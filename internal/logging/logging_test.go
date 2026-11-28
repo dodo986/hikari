@@ -53,3 +53,13 @@ func TestRotatingWriter(t *testing.T) {
 		t.Fatalf("current log = %q", b)
 	}
 }
+
+func TestNegativeRingMaxDoesNotPanic(t *testing.T) {
+	r := NewRing(-1)
+	if _, err := r.Write([]byte("line\n")); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Lines(10); len(got) != 0 {
+		t.Fatalf("lines = %q, want empty", got)
+	}
+}

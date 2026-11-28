@@ -1,0 +1,125 @@
+.track {
+  --l-cut: var(--lithic-cut-token);
+  --l-fill: var(--lithic-stone3);
+  --l-stroke: var(--lithic-wash-line);
+  --l-stroke-width: 1px;
+  position: relative;
+  width: 100%;
+  block-size: var(--lithic-size-blade-track);
+  overflow: hidden;
+}
+
+.fill {
+  position: relative;
+  height: 100%;
+  background: var(--l-tone-color, var(--lithic-lapis));
+  transition: width var(--lithic-motion-move) var(--lithic-motion-curve);
+}
+
+.marker {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: var(--lithic-size-blade-marker);
+  background: var(--lithic-ground);
+}
+
+.indeterminate {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: calc(var(--lithic-size-blade-indeterminate-fraction) * 100%);
+  background: var(--l-tone-color, var(--lithic-lapis));
+  animation: l-blade-sweep var(--lithic-motion-sweep) var(--lithic-motion-curve) infinite;
+}
+
+@keyframes l-blade-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+:root[dir="rtl"] .indeterminate {
+  animation-name: l-blade-sweep-rtl;
+}
+
+@keyframes l-blade-sweep-rtl {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(-400%);
+  }
+}
+
+:root[data-l-reduce] .indeterminate {
+  animation: none;
+  inline-size: 100%;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indeterminate {
+    animation: none;
+    inline-size: 100%;
+    opacity: 0.55;
+  }
+}
+
+.meter {
+  display: grid;
+  gap: var(--lithic-space-s2);
+}
+
+.meterTrack {
+  --l-cut: var(--lithic-cut-token);
+  --l-fill: var(--lithic-stone3);
+  --l-stroke: var(--lithic-wash-line);
+  --l-stroke-width: 1px;
+  display: flex;
+  gap: var(--lithic-size-blade-marker);
+  block-size: calc(var(--lithic-size-blade-track) + 2px);
+  overflow: hidden;
+  padding: 1px;
+}
+
+.segment {
+  height: 100%;
+  min-width: 3px;
+  background: var(--segment-color, var(--l-tone-color, var(--lithic-gold)));
+  transform-origin: left center;
+  animation: l-ruler-draw 420ms var(--lithic-motion-out-cubic) backwards;
+  transition: width 320ms var(--lithic-motion-out-cubic);
+}
+
+:root[dir="rtl"] .segment {
+  transform-origin: right center;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lithic-space-s2) var(--lithic-space-s4);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--lithic-fg2);
+}
+
+.swatch {
+  inline-size: 8px;
+  block-size: 8px;
+  background: var(--segment-color, var(--l-tone-color, var(--lithic-gold)));
+  clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%);
+}
+
+:root:not([data-l-design="lithic"]) .swatch {
+  clip-path: none;
+  border-radius: 9999px;
+}

@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react'
-import { Badge } from '../components/Badge'
-import { Button } from '../components/Button'
-import { PageHeader } from '../components/PageHeader'
-import { Panel } from '../components/Panel'
-import { StoreIcon } from '../components/StoreIcon'
-import { TextInput } from '../components/TextInput'
 import { autoLogin, beginLogin, completeLogin, logout } from '../daemon/api'
 import { refreshAuth } from '../daemon/link'
+import { modsLogout } from '../daemon/mods'
+import { refreshModsAccount } from '../daemon/modsLink'
 import { useDaemon } from '../daemon/store'
 import { openUrl } from '../host/bridge'
 import { useT } from '../i18n/t'
-import styles from './Accounts.module.css'
 import { errorMessage } from '../lib/errors'
+import { href } from '../router'
+import { PAGE_SPECS } from '../theme/registry'
+import { StoreIcon } from '../components/StoreIcon'
+import { Claim } from '../components/lithic/Claim'
+import { pushNotice } from '../components/lithic/notices'
+import { Plaque } from '../components/lithic/Plaque'
+import { Section } from '../components/lithic/Section'
+import { Slab } from '../components/lithic/Slab'
+import { TextField } from '../components/lithic/TextField'
+import { SheetPage } from '../components/sheet/SheetPage'
 
-// Only the stores with a login flow; steam and local have nothing to sign into.
 const STORES = ['epic', 'gog', 'amazon'] as const
 type Store = (typeof STORES)[number]
 
@@ -30,168 +34,221 @@ interface Flow {
 
 export function Accounts() {
   const t = useT()
-  const auth = useDaemon((state) => state.auth)
+  const auth = useDaemon((s) => s.auth)
+  const nexus = useDaemon((s) => s.mods.account)
+  const setMods = useDaemon((s) => s.setMods)
+
   const [flows, setFlows] = useState<Partial<Record<Store, Flow>>>({})
   const [busy, setBusy] = useState<Partial<Record<Store, boolean>>>({})
   const [codes, setCodes] = useState<Partial<Record<Store, string>>>({})
-  const [note, setNote] = useState<{ text: string; error: boolean } | null>(null)
 
   useEffect(() => {
     void refreshAuth().catch(() => {})
+    void refreshModsAccount()
   }, [])
-
-  const say = (text: string, error = false) => setNote({ text, error })
 
   const login = async (store: Store) => {
     if (busy[store]) return
-    setNote(null)
-    setBusy((current) => ({ ...current, [store]: true }))
+    setBusy((c) => ({ ...c, [store]: true }))
     try {
       await autoLogin(store)
       await refreshAuth()
-      say(`${t('Signed in to ')}${STORE_NAMES[store]}`)
+      pushNotice({ tone: 'alive', title: `${t('Signed in to')} ${STORE_NAMES[store]}` })
       return
     } catch {
-      // No private browser, or the automatic flow is unsupported: fall back to
-      // the code flow, which always exists.
+      // Automatic Chromium login unavailable; fall back to manual code URL flow.
     } finally {
-      setBusy((current) => ({ ...current, [store]: false }))
+      setBusy((c) => ({ ...c, [store]: false }))
     }
+
     try {
       const started = await beginLogin(store)
       if (started.state !== 'pending') return
-      setFlows((current) => ({ ...current, [store]: { url: started.url, hint: started.hint } }))
-      say(t('Finish in your browser, then paste the code'))
+      setFlows((c) => ({ ...c, [store]: { url: started.url, hint: started.hint } }))
       if (started.url) void openUrl(started.url)
+      pushNotice({ tone: 'attention', title: t('Finish in your browser, then paste the code') })
     } catch (error) {
-      say(errorMessage(error), true)
-    } finally {
-      setBusy((current) => ({ ...current, [store]: false }))
+      pushNotice({ tone: 'failed', title: STORE_NAMES[store], detail: errorMessage(error) })
     }
   }
 
   const finish = async (store: Store) => {
-    const code = codes[store] ?? ''
-    if (code.length === 0) {
-      say(t('Paste the code from the browser to finish.'), true)
+    const code = (codes[store] ?? '').trim()
+    if (!code) {
+      pushNotice({ tone: 'failed', title: t('Paste the authorization code first') })
       return
     }
-    if (busy[store]) return
-    setBusy((current) => ({ ...current, [store]: true }))
+    setBusy((c) => ({ ...c, [store]: true }))
     try {
       await completeLogin(store, code)
-      setFlows((current) => ({ ...current, [store]: undefined }))
+      setFlows((c) => ({ ...c, [store]: undefined }))
+      setCodes((c) => ({ ...c, [store]: '' }))
       await refreshAuth()
-      say(`${t('Signed in to ')}${STORE_NAMES[store]}`)
+      pushNotice({ tone: 'alive', title: `${t('Signed in to')} ${STORE_NAMES[store]}` })
     } catch (error) {
-      say(errorMessage(error), true)
+      pushNotice({ tone: 'failed', title: STORE_NAMES[store], detail: errorMessage(error) })
     } finally {
-      setBusy((current) => ({ ...current, [store]: false }))
+      setBusy((c) => ({ ...c, [store]: false }))
     }
   }
 
   const signOut = async (store: Store) => {
-    if (busy[store]) return
-    setBusy((current) => ({ ...current, [store]: true }))
+    setBusy((c) => ({ ...c, [store]: true }))
     try {
       await logout(store)
       await refreshAuth()
-      say(`${t('Signed out of ')}${STORE_NAMES[store]}`)
+      pushNotice({ tone: 'idle', title: `${t('Signed out of')} ${STORE_NAMES[store]}` })
     } catch (error) {
-      say(errorMessage(error), true)
+      pushNotice({ tone: 'failed', title: STORE_NAMES[store], detail: errorMessage(error) })
     } finally {
-      setBusy((current) => ({ ...current, [store]: false }))
+      setBusy((c) => ({ ...c, [store]: false }))
     }
   }
 
+  const linkedCount = STORES.filter((s) => auth[s]?.logged_in).length
+
   return (
-    <div className={styles.page}>
-      <PageHeader
-        title={t('Accounts')}
-        subtitle={t('Sign in once per store. Hikari keeps its own engine sessions, separate from Heroic.')}
-      />
-
-      {note ? (
-        <p className={note.error ? styles.error : styles.note} role="status">
-          {note.text}
-        </p>
-      ) : null}
-
-      {STORES.map((store) => {
-        const status = auth[store] ?? { logged_in: false }
-        const flow = flows[store]
-        return (
-          <Panel
-            key={store}
-            title={STORE_NAMES[store]}
-            action={
-              status.logged_in ? (
-                <Button size="small" onClick={() => void signOut(store)}>
-                  {t('Log out')}
-                </Button>
-              ) : busy[store] ? null : flow ? null : (
-                <Button size="small" variant="primary" onClick={() => void login(store)}>
-                  {t('Log in')}
-                </Button>
-              )
-            }
-          >
-            <div className={styles.row}>
-              <span className={styles.mark} data-on={status.logged_in}>
-                <StoreIcon store={store} />
-              </span>
-              <div className={styles.who}>
-                <span className={styles.badges}>
-                  <Badge accent={status.logged_in}>{status.logged_in ? t('CONNECTED') : t('SIGNED OUT')}</Badge>
-                  {status.logged_in ? (
-                    <span className={styles.user}>{status.user || status.user_id || ''}</span>
-                  ) : null}
-                </span>
-                {busy[store] ? (
-                  <span className={styles.waiting}>{t('Waiting for the login window…')}</span>
+    <SheetPage
+      spec={PAGE_SPECS.accounts}
+      badge={
+        <Claim tone={linkedCount > 0 ? 'alive' : 'attention'} mono>
+          {`${linkedCount} / ${STORES.length} ${t('connected')}`}
+        </Claim>
+      }
+    >
+      <Section
+        index="01"
+        kicker={t('Storefront sessions')}
+        title={t('Store accounts')}
+        summary={t('Hikari keeps engine sessions isolated inside its own runtime configuration.')}
+      >
+        <div style={{ display: 'grid', gap: 'var(--lithic-space-s3)' }}>
+          {STORES.map((store) => {
+            const st = auth[store] ?? { logged_in: false }
+            const flow = flows[store]
+            return (
+              <Slab
+                key={store}
+                tone={st.logged_in ? 'alive' : flow ? 'attention' : undefined}
+                title={STORE_NAMES[store]}
+                subtitle={
+                  st.logged_in
+                    ? st.user || st.user_id || t('Session active')
+                    : busy[store]
+                      ? t('Waiting for login window...')
+                      : t('Not signed in')
+                }
+                actions={
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--lithic-space-s2)' }}>
+                    <StoreIcon store={store} size={18} />
+                    <Claim tone={st.logged_in ? 'alive' : 'idle'}>
+                      {st.logged_in ? t('Connected') : t('Signed out')}
+                    </Claim>
+                    {st.logged_in ? (
+                      <Plaque kind="line" size="small" busy={busy[store]} onClick={() => void signOut(store)}>
+                        {t('Log out')}
+                      </Plaque>
+                    ) : !flow ? (
+                      <Plaque kind="gold" size="small" busy={busy[store]} onClick={() => void login(store)}>
+                        {t('Log in')}
+                      </Plaque>
+                    ) : null}
+                  </div>
+                }
+              >
+                {flow ? (
+                  <div style={{ display: 'grid', gap: 'var(--lithic-space-s3)' }}>
+                    <p className="l-type-body" style={{ margin: 0, color: 'var(--lithic-fg2)' }}>
+                      {[t('Complete authentication in your browser, then paste the returned code.'), flow.hint]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 'var(--lithic-space-s2)' }}>
+                      <TextField
+                        label={t('Authorization code')}
+                        value={codes[store] ?? ''}
+                        onChange={(v) => setCodes((c) => ({ ...c, [store]: v }))}
+                        placeholder={t('Paste code')}
+                        mono
+                      />
+                      <Plaque kind="gold" size="small" busy={busy[store]} onClick={() => void finish(store)}>
+                        {t('Complete')}
+                      </Plaque>
+                      {flow.url ? (
+                        <Plaque kind="line" size="small" icon="open_in_new" onClick={() => void openUrl(flow.url!)}>
+                          {t('Open browser')}
+                        </Plaque>
+                      ) : null}
+                      <Plaque
+                        kind="quiet"
+                        size="small"
+                        onClick={() => setFlows((c) => ({ ...c, [store]: undefined }))}
+                      >
+                        {t('Cancel')}
+                      </Plaque>
+                    </div>
+                  </div>
                 ) : null}
-              </div>
+              </Slab>
+            )
+          })}
+        </div>
+      </Section>
+
+      <Section
+        index="02"
+        kicker={t('Modding registry')}
+        title={t('Nexus Mods')}
+        summary={t('Used by the Mod Manager to browse catalogues, read requirements and download archives.')}
+      >
+        <Slab
+          tone={nexus?.stored ? 'alive' : undefined}
+          title={t('Nexus session')}
+          subtitle={
+            nexus?.stored
+              ? [nexus.user ? `${t('Signed in as')} ${nexus.user}` : t('Stored locally'), nexus.premium ? t('Premium') : t('Free tier')].join(' · ')
+              : t('Manage Nexus sign-in or personal API keys from the Mods workspace.')
+          }
+          actions={
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--lithic-space-s2)' }}>
+              <Claim tone={nexus?.stored ? 'alive' : 'idle'}>
+                {nexus?.stored ? t('Connected') : t('Not linked')}
+              </Claim>
+              {nexus?.stored ? (
+                <Plaque
+                  kind="line"
+                  size="small"
+                  onClick={() =>
+                    void modsLogout()
+                      .then(() => {
+                        setMods({ account: { stored: false, premium: false } })
+                        pushNotice({ tone: 'idle', title: t('Signed out of Nexus') })
+                      })
+                      .catch((error) =>
+                        pushNotice({
+                          tone: 'failed',
+                          title: t('Sign out failed'),
+                          detail: errorMessage(error),
+                        }),
+                      )
+                  }
+                >
+                  {t('Sign out')}
+                </Plaque>
+              ) : null}
+              <Plaque kind="tonal" size="small" href={href({ page: 'mods' })}>
+                {t('Open Mods')}
+              </Plaque>
             </div>
+          }
+        />
+      </Section>
 
-            {flow ? (
-              <div className={styles.flow}>
-                <p className={styles.hint}>
-                  {`${t('Finish in your browser, then paste the code')} · ${flow.hint ?? ''}`}
-                </p>
-                <div className={styles.flowRow}>
-                  <TextInput
-                    label={t('Paste the authorization code')}
-                    placeholder={t('Paste the authorization code')}
-                    value={codes[store] ?? ''}
-                    onValue={(value) => setCodes((current) => ({ ...current, [store]: value }))}
-                  />
-                  <Button size="small" variant="primary" onClick={() => void finish(store)}>
-                    {t('Finish')}
-                  </Button>
-                  <Button size="small" onClick={() => flow.url && void openUrl(flow.url)}>
-                    {t('Open browser')}
-                  </Button>
-                  <Button
-                    size="small"
-                    onClick={() => {
-                      setFlows((current) => ({ ...current, [store]: undefined }))
-                      setNote(null)
-                    }}
-                  >
-                    {t('Cancel')}
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </Panel>
-        )
-      })}
-
-      <p className={styles.footnote}>
+      <p className="l-type-caption" style={{ margin: 0, color: 'var(--lithic-fg3)', maxInlineSize: '720px' }}>
         {t(
-          'Automatic login uses a private Chromium window; it reads only the authorization code in the final URL, never your password or cookies. Without Chromium, Hikari opens your default browser and asks for the code.',
+          'Automatic login uses a private Chromium window and captures only the authorization code from the final redirect URL. Without Chromium, Hikari opens your default browser.',
         )}
       </p>
-    </div>
+    </SheetPage>
   )
 }

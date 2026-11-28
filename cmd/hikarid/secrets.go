@@ -63,6 +63,25 @@ func (d *daemon) registerSecrets(srv *api.Server) {
 			"encryption": d.secrets.Encrypted(),
 		}, nil
 	})
+
+	srv.Register("settings.deleteSecret", func(c context.Context, params json.RawMessage) (any, error) {
+		var p struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(params, &p); err != nil || !secrets.Known(p.Name) {
+			return nil, api.Errorf(api.CodeInvalidParams, "params must be {name} with a known secret")
+		}
+		if err := d.secrets.Delete(p.Name); err != nil {
+			return nil, api.Errorf(api.CodeInternal, "%s", err)
+		}
+		if p.Name == secrets.SteamGridDB {
+			d.artwork.SetKey("")
+		}
+		return map[string]any{
+			"secret":     d.secrets.Status(p.Name),
+			"encryption": d.secrets.Encrypted(),
+		}, nil
+	})
 }
 
 // migrateSecrets moves keys that used to live in plaintext settings.toml into

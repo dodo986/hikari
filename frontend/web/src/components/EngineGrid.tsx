@@ -1,61 +1,71 @@
-import { Badge } from './Badge'
 import type { EngineStatus } from '../daemon/types'
 import { useT } from '../i18n/t'
-import styles from './EngineGrid.module.css'
+import { Claim } from './lithic/Claim'
+import { Slab } from './lithic/Slab'
 
 const ORDER = ['legendary', 'gogdl', 'nile', 'comet', 'umu', 'wine']
 
 const PURPOSE: Record<string, string> = {
-  legendary: 'Epic Games: store, library and installs',
-  gogdl: 'GOG: store, library and installs',
-  nile: 'Amazon Games: store, library and installs',
+  legendary: 'Epic Games store, library and installs',
+  gogdl: 'GOG store, library and installs',
+  nile: 'Amazon Games store, library and installs',
   comet: 'GOG achievements and cloud saves in game',
   umu: 'Runs Windows games through Proton',
   wine: 'Runs Windows games through Wine',
 }
 
-interface EngineGridProps {
+export interface EngineGridProps {
   engines: Record<string, EngineStatus> | undefined
 }
 
 function detail(engine: EngineStatus | undefined): { text: string; mono: boolean } {
-  if (!engine?.available) return { text: 'not installed', mono: false }
+  if (!engine?.available) return { text: 'Not installed', mono: false }
   const version = engine.version?.trim() ?? ''
   if (version && !version.toLowerCase().startsWith('usage:')) return { text: version, mono: true }
   if (engine.path) return { text: engine.path, mono: true }
-  return { text: 'installed', mono: true }
+  return { text: 'Installed', mono: true }
 }
 
 export function EngineGrid({ engines }: EngineGridProps) {
   const t = useT()
+
   return (
-    <>
-      <p className={styles.mark}>{t('ENGINES')}</p>
-      <div className={styles.grid}>
-        {ORDER.map((name) => {
-          const engine = engines?.[name]
-          const info = detail(engine)
-          return (
-            <article className={styles.card} key={name}>
-              <header className={styles.head}>
-                <span className={styles.name}>{name}</span>
-                <Badge accent={engine?.available} danger={!engine?.available}>
-                  {engine?.available ? t('READY') : t('MISSING')}
-                </Badge>
-              </header>
-              <p className={styles.purpose}>{t(PURPOSE[name] ?? '')}</p>
-              <p
-                className={styles.detail}
-                data-mono={info.mono}
-                data-missing={!engine?.available}
-                title={info.text}
-              >
-                {t(info.text)}
-              </p>
-            </article>
-          )
-        })}
-      </div>
-    </>
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+        gap: 'var(--lithic-space-s3)',
+      }}
+    >
+      {ORDER.map((name) => {
+        const engine = engines?.[name]
+        const info = detail(engine)
+        const ready = Boolean(engine?.available)
+        return (
+          <Slab
+            key={name}
+            compact
+            title={name}
+            actions={<Claim tone={ready ? 'alive' : 'failed'}>{ready ? t('Ready') : t('Missing')}</Claim>}
+          >
+            <p className="l-type-detail" style={{ margin: 0, color: 'var(--lithic-fg2)' }}>
+              {t(PURPOSE[name] ?? '')}
+            </p>
+            <span
+              className={info.mono ? 'l-type-mono' : 'l-type-caption'}
+              style={{
+                color: ready ? 'var(--lithic-fg3)' : 'var(--lithic-jasper)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={info.text}
+            >
+              {t(info.text)}
+            </span>
+          </Slab>
+        )
+      })}
+    </div>
   )
 }

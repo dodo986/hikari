@@ -173,6 +173,11 @@ func (r *Runner) Run(ctx context.Context, bin string, args []string, opts RunOpt
 		forward.Store(false)
 		cbMu.Lock()
 		cbMu.Unlock()
+		// A detached child (wineserver) may keep the write ends open forever.
+		// Close our read ends so the stream goroutines — and their pipe FDs —
+		// are released instead of living as long as the daemon.
+		_ = stdoutR.Close()
+		_ = stderrR.Close()
 	}
 
 	res := Result{Stdout: outBuf.String(), Stderr: errBuf.String()}

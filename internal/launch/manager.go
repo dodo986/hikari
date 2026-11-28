@@ -78,6 +78,9 @@ func NewManager(log *slog.Logger, runner *engine.Runner) *Manager {
 
 func (m *Manager) Launch(ctx context.Context, store, id string, plan *Plan, onState func(state string, pid int)) error {
 	key := store + "/" + id
+	if plan == nil || len(plan.Argv) == 0 {
+		return fmt.Errorf("no executable to launch for %s", key)
+	}
 	m.mu.Lock()
 	if _, busy := m.running[key]; busy {
 		m.mu.Unlock()

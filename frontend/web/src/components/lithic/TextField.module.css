@@ -1,0 +1,117 @@
+.fieldGroup {
+  display: grid;
+  gap: var(--lithic-size-text-field-label-gap);
+  inline-size: 100%;
+  max-inline-size: var(--lithic-size-text-field-default-width);
+}
+
+.wide {
+  max-inline-size: none;
+}
+
+.label {
+  color: var(--lithic-fg2);
+}
+
+.ring {
+  --l-cut: var(--lithic-cut-mid);
+  display: flex;
+  inline-size: 100%;
+}
+
+.frame {
+  --l-cut: var(--lithic-cut-mid);
+  --l-fill: var(--lithic-stone1);
+  --l-stroke: var(--lithic-vein);
+  --l-stroke-width: var(--lithic-size-text-field-stroke);
+  display: flex;
+  align-items: center;
+  gap: var(--lithic-space-s2);
+  inline-size: 100%;
+  min-block-size: var(--lithic-size-text-field-height);
+  padding-inline: var(--lithic-size-text-field-inset);
+  color: var(--lithic-fg);
+  transition: opacity var(--lithic-motion-quick) var(--lithic-motion-curve);
+}
+
+.frame:hover:not(.disabled) {
+  --l-stroke: var(--lithic-edge);
+}
+
+.frame:focus-within:not(.disabled) {
+  --l-stroke: var(--lithic-gold);
+}
+
+.frame:focus-within .leadingIcon {
+  color: var(--lithic-gold);
+}
+
+.error {
+  --l-stroke: var(--lithic-jasper);
+  animation: l-field-shake 300ms var(--lithic-motion-curve);
+}
+
+.disabled {
+  opacity: var(--lithic-alpha-disabled);
+}
+
+.searchFrame {
+  min-block-size: var(--lithic-size-search-height);
+  padding-inline-start: var(--lithic-size-search-icon-inset);
+  padding-inline-end: var(--lithic-size-search-clear-inset);
+}
+
+.searchWrap {
+  max-inline-size: var(--lithic-size-search-width);
+}
+
+.leadingIcon {
+  color: var(--lithic-fg3);
+  flex: 0 0 auto;
+  transition: color var(--lithic-motion-quick) var(--lithic-motion-curve);
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  inline-size: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--lithic-fg);
+  font: var(--lithic-type-body-weight) var(--lithic-type-body-size) / var(--lithic-type-body-line)
+    var(--lithic-type-body-family);
+  padding-block: 8px;
+}
+
+.mono {
+  font-family: var(--lithic-font-mono);
+  font-size: 12px;
+}
+
+.input::placeholder {
+  color: var(--lithic-fg3);
+}
+
+.input:focus {
+  outline: none;
+}
+
+.input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.help {
+  margin: 0;
+  color: var(--lithic-fg3);
+}
+
+.helpError {
+  color: var(--lithic-jasper);
+}
+
+.rowWithAction {
+  display: flex;
+  align-items: stretch;
+  gap: var(--lithic-space-s2);
+  inline-size: 100%;
+}

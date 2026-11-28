@@ -92,6 +92,41 @@ func TestListAcrossLibraries(t *testing.T) {
 	}
 }
 
+// StateFlags is a bitmask. A game that is installed but needs an update reads
+// 6 (4|2), not 4, and must still be shown as installed.
+func TestStateFlagsBitmask(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{
+		{"4", true}, {"6", true}, {"68", true}, {"1028", true},
+		{"2", false}, {"0", false}, {"", false}, {"garbage", false},
+	} {
+		if got := stateFlagsInstalled(tc.value); got != tc.want {
+			t.Errorf("StateFlags %q: got %v, want %v", tc.value, got, tc.want)
+		}
+	}
+}
+
+func TestManifestWithUpdateFlagsIsInstalled(t *testing.T) {
+	lib := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(lib, "steamapps", "common", "Game"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(lib, "steamapps", "appmanifest_1.acf")
+	acf := `"AppState" { "appid" "1" "name" "Game" "installdir" "Game" "StateFlags" "6" }`
+	if err := os.WriteFile(manifest, []byte(acf), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	g, ok := parseManifest(manifest, lib)
+	if !ok {
+		t.Fatal("manifest was not parsed")
+	}
+	if !g.Installed {
+		t.Fatalf("a game with StateFlags 6 must be installed: %+v", g)
+	}
+}
+
 func TestMissingRootIsQuiet(t *testing.T) {
 	p := NewWithRoots(filepath.Join(t.TempDir(), "absent"))
 	games, err := p.List(context.Background())
@@ -173,5 +208,24 @@ func TestSteamArtFindsEveryCacheLayout(t *testing.T) {
 	if !strings.HasPrefix(art.Square, "https://cdn.akamai.steamstatic.com/steam/apps/999/") ||
 		!strings.HasPrefix(art.Cover, "https://cdn.akamai.steamstatic.com/steam/apps/999/") {
 		t.Errorf("no-cache art = %+v, want CDN URLs", art)
+	}
+}
+
+func TestRootWithoutLibraryFoldersStillListsGames(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "steamapps", "common", "Game"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(root, "steamapps", "appmanifest_1.acf")
+	acf := `"AppState" { "appid" "1" "name" "Game" "installdir" "Game" "StateFlags" "4" }`
+	if err := os.WriteFile(manifest, []byte(acf), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	games, err := NewWithRoots(root).List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(games) != 1 || games[0].ID != "1" || !games[0].Installed {
+		t.Fatalf("games = %+v, want the one installed manifest", games)
 	}
 }

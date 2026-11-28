@@ -3,6 +3,7 @@ package opti
 import (
 	"archive/tar"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -345,4 +346,52 @@ func tarDir(w *os.File, dir string) error {
 func sha256Hex(b []byte) string {
 	sum := sha256Sum(b)
 	return hexEncode(sum[:])
+}
+
+// A failed extraction must not leave a tree that the next Download treats as
+// a complete version: Install would copy a truncated DLL into the game.
+func TestFailedExtractionDoesNotPoisonTheVersionCache(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/tags/") {
+			w.Write([]byte(`{"assets":[{"name":"x.7z","browser_download_url":"` + srvURL(r) + `/asset","size":5,"digest":"` + "sha256:" + sha256Hex([]byte("right")) + `"}]}`))
+		} else {
+			w.Write([]byte("right"))
+		}
+	}))
+	defer srv.Close()
+	m := NewLocalManager(t.TempDir(), NewGitHubClient())
+	m.gh.base = srv.URL + "/releases"
+
+	attempts := 0
+	m.extract = func(_, dest string) error {
+		attempts++
+		if err := os.MkdirAll(dest, 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dest, "OptiScaler.dll"), []byte("partial"), 0o644); err != nil {
+			return err
+		}
+		return errors.New("disk full")
+	}
+	if err := m.Download(context.Background(), "vX", nil); err == nil {
+		t.Fatal("a failed extraction should fail the download")
+	}
+
+	m.extract = func(_, dest string) error {
+		attempts++
+		if err := os.MkdirAll(dest, 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(dest, "OptiScaler.dll"), []byte("complete"), 0o644)
+	}
+	if err := m.Download(context.Background(), "vX", nil); err != nil {
+		t.Fatalf("the retry should succeed: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("extraction ran %d times, want a real retry", attempts)
+	}
+	content, err := os.ReadFile(filepath.Join(m.versionPath("vX"), "OptiScaler.dll"))
+	if err != nil || string(content) != "complete" {
+		t.Fatalf("cached DLL = %q (%v), want the complete copy", content, err)
+	}
 }
