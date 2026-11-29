@@ -6,6 +6,9 @@ pipeline; its face is a React window that talks to the daemon over a loopback
 websocket. No Electron, no bundled browser runtime: the window is a system
 WebKitGTK page.
 
+
+- My exams are over now so its gonna get more attention 
+
 Be aware that hikari is being developed as a hobby project for my own fun and usage right now, any issues report on github. PRs much appreciated. i will put more effort in it once my exams are over.
  
 ## Screenshots
@@ -179,4 +182,4 @@ frontend/scripts/dev-native.sh    # demo daemon + the window
 GPL-3.0-or-later. See `LICENSE`; `NOTICE` credits the projects whose
 behaviour Hikari mirrors (Heroic Games Launcher, Ryoku, OptiScaler).
 
-**LLM(s) were used for optimization, bug fixes, code cleanup, improvement, distribution etc. the project itself is not vibecoded, it has my own code, improvments and effort in it, + i've reviewed every ai line and quality-checked it.**
+**LLM(s) were used for optimization, bug fixes, code cleanup, improvement, distribution etc. the project itself is not vibecoded, it has my own code, improvments and effort in it, + i directed ai properly**
