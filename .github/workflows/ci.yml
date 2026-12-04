@@ -26,13 +26,17 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go build ./...
-      # frontend/host is a separate module, so the root ./... never reaches it.
-      - name: Window tests
-        working-directory: frontend/host
-        run: go test ./...
+      # The window is a separate module and embeds its bundle with all:dist,
+      # so the bundle has to exist before the host tests can build. Building it
+      # here also typechecks the web app, which nothing else did.
       - name: Web tests
         working-directory: frontend/web
         run: npm ci && npm test
+      - name: Window bundle
+        run: scripts/build-window.sh
+      - name: Window tests
+        working-directory: frontend/host
+        run: go test ./...
       - name: AppImage
         shell: bash
         run: |
