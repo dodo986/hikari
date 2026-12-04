@@ -30,12 +30,61 @@ export HIKARI_APPIMAGE_DIR
 
 daemon_up() { "$bin/hikari" status >/dev/null 2>&1; }
 
+# The daemon must outlive this mount: when the window closes, the AppImage
+# runtime detaches the FUSE mount, and a daemon still running from it loses its
+# binary and its share/hikari payload (the mod filegraph extension stops
+# loading, and under memory pressure the daemon itself dies). Keep a copy of
+# the daemon payload under the data dir, refreshed whenever the image's version
+# changes, and start the daemon from there. The window still runs from the
+# image itself; this copy is never built from source, only copied out of it.
+data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+runtime="$data_home/hikari/runtime"
+daemon_bin="$bin/hikarid"
+
+# copy_new replaces a file by rename, never by truncation: a daemon still
+# running from the previous copy keeps its mapped inode intact.
+copy_new() {
+	cp -f "$1" "$2.new" && mv -f "$2.new" "$2"
+}
+
+refresh_runtime() {
+	want="$("$bin/hikarid" --version 2>/dev/null)" || return 1
+	[ -n "$want" ] || return 1
+	if [ -x "$runtime/usr/bin/hikarid" ] &&
+		[ "$(cat "$runtime/version" 2>/dev/null)" = "$want" ]; then
+		return 0
+	fi
+	mkdir -p "$runtime/usr/bin" "$runtime/usr/share/hikari" || return 1
+	for f in "$bin"/*; do
+		# The window is large and always runs from the image; skip it.
+		case "${f##*/}" in hikari-ui) continue ;; esac
+		copy_new "$f" "$runtime/usr/bin/${f##*/}" || return 1
+	done
+	for f in "$here/usr/share/hikari"/*; do
+		[ -f "$f" ] || continue
+		copy_new "$f" "$runtime/usr/share/hikari/${f##*/}" || return 1
+	done
+	printf '%s\n' "$want" > "$runtime/version" || return 1
+	return 0
+}
+
+if refresh_runtime; then
+	daemon_bin="$runtime/usr/bin/hikarid"
+	# The daemon reads its payload (mod filegraph extension, bundled store
+	# engines) relative to this dir; point it at the stable copy, not the mount.
+	HIKARI_APPIMAGE_DIR="$runtime"
+	export HIKARI_APPIMAGE_DIR
+fi
+
 # The systemd-run options are built with `set --` inside this function: the
 # function has its own positional parameters, so the caller's "$@" (the window
 # argv, including any nxm:// link) survives. Try systemd-run, then setsid, then
 # a plain background start, mirroring scripts/hikari-app.
 start_daemon() {
 	if command -v systemd-run >/dev/null 2>&1; then
+		# A previous daemon that died leaves its transient unit in failed state;
+		# clear it so the fixed unit name can be claimed again.
+		systemctl --user reset-failed hikarid-appimage >/dev/null 2>&1 || true
 		set -- --user --unit=hikarid-appimage --collect
 		if [ -n "${HIKARI_APPIMAGE:-}" ]; then
 			set -- "$@" --setenv=HIKARI_APPIMAGE="$HIKARI_APPIMAGE"
@@ -50,15 +99,15 @@ start_daemon() {
 		if [ -n "${XDG_CACHE_HOME:-}" ]; then
 			set -- "$@" --setenv=XDG_CACHE_HOME="$XDG_CACHE_HOME"
 		fi
-		if systemd-run "$@" "$bin/hikarid" >/dev/null 2>&1; then
+		if systemd-run "$@" "$daemon_bin" >/dev/null 2>&1; then
 			return 0
 		fi
 	fi
 	if command -v setsid >/dev/null 2>&1 &&
-		setsid -f "$bin/hikarid" >/dev/null 2>&1; then
+		setsid -f "$daemon_bin" >/dev/null 2>&1; then
 		return 0
 	fi
-	"$bin/hikarid" >/dev/null 2>&1 &
+	"$daemon_bin" >/dev/null 2>&1 &
 }
 
 if ! daemon_up; then

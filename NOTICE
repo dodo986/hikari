@@ -27,9 +27,17 @@ internal/mods/backend/README.md. Nothing in that tree is modified by hand.
 - Amethyst Mod Manager (GPL-3.0-or-later)
   https://github.com/Amethyst-Mod-Manager/Amethyst-Mod-Manager
 
+The AppImage bundles, and therefore distributes, the store engines it drives:
+legendary (Heroic-Games-Launcher/legendary, GPL-3.0), gogdl
+(Heroic-Games-Launcher/heroic-gogdl, GPL-3.0), nile (imLinguin/nile, GPL-3.0)
+and comet (imLinguin/comet, GPL-3.0), as the prebuilt Linux binaries their own
+releases publish, unmodified. scripts/fetch-engines.sh pins the versions and
+verifies each download against its published sha256. Their licenses apply to
+themselves.
+
 Hikari runs, but does not distribute, the following third-party tools:
-legendary, gogdl, nile, comet, umu-launcher, Proton, Wine, and the Amethyst
-Mod Manager's modding backend. Their licenses apply to themselves.
+umu-launcher, Proton, Wine, and the Amethyst Mod Manager's modding backend.
+Their licenses apply to themselves.
 
 The Mods page drives Amethyst's own Python backend (GPL-3.0) as a child
 process instead of re-implementing it; nothing from its tree is copied or

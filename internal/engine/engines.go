@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -68,9 +69,34 @@ func (m *Manager) Resolve(e Engine) (string, bool) {
 	}
 	path, err := exec.LookPath(e.binaryName())
 	if err != nil {
+		// Nothing on PATH: the AppImage bundles the store engines beside the
+		// daemon, so a fresh install can sign in without installing anything.
+		if bundled, ok := bundledBinary(e.binaryName()); ok {
+			return bundled, true
+		}
 		return "", false
 	}
 	return path, true
+}
+
+// bundledBinary finds an engine shipped with this copy: the AppImage payload
+// keeps them in usr/bin (HIKARI_APPIMAGE_DIR points at the stable copy AppRun
+// maintains), and a build tree keeps them beside the executable itself.
+func bundledBinary(name string) (string, bool) {
+	var dirs []string
+	if dir := os.Getenv("HIKARI_APPIMAGE_DIR"); dir != "" {
+		dirs = append(dirs, filepath.Join(dir, "usr", "bin"))
+	}
+	if self, err := os.Executable(); err == nil {
+		dirs = append(dirs, filepath.Dir(self))
+	}
+	for _, dir := range dirs {
+		path := filepath.Join(dir, name)
+		if info, err := os.Stat(path); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+			return path, true
+		}
+	}
+	return "", false
 }
 
 func (m *Manager) Version(ctx context.Context, e Engine) string {

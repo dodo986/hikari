@@ -20,6 +20,10 @@ mkdir -p "$appdir/usr/bin" "$appdir/usr/share/hikari" "$appdir/usr/share/applica
 
 (cd "$here" && go build -trimpath -ldflags "-s -w -X main.version=$version -X main.commit=$commit" -o "$appdir/usr/bin/hikarid" ./cmd/hikarid)
 (cd "$here" && go build -trimpath -ldflags "-s -w -X main.version=$version -X main.commit=$commit" -o "$appdir/usr/bin/hikari" ./cmd/hikari)
+# The store engines ship inside the image so Epic/GOG/Amazon sign in works on
+# a fresh install with nothing on PATH (issue #10). Pinned releases, sha256
+# verified, cached between builds.
+"$here/scripts/fetch-engines.sh" "$appdir/usr/bin" "$arch"
 "$here/scripts/build-backend.sh" "$appdir/usr/share/hikari/amethyst_filegraph.abi3.so"
 if [ "$("$appdir/usr/bin/hikarid" --version | awk '{print $2}')" != "$version" ]; then
 	echo "build-appimage.sh: the daemon reports the wrong version" >&2

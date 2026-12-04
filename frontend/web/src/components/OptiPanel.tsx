@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { optiDetect, optiInstall, optiRemove, optiReleases, type Key } from '../daemon/api'
+import { startOptiLink } from '../daemon/optiLink'
 import type { OptiStatus } from '../daemon/types'
 import { useT } from '../i18n/t'
 import { errorMessage } from '../lib/errors'
@@ -41,6 +42,7 @@ export function OptiPanel({
   const [latest, setLatest] = useState('')
   const [open, setOpen] = useState(false)
   const [phase, setPhase] = useState('')
+  const [percent, setPercent] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [tag, setTag] = useState('')
   const [hook, setHook] = useState(HOOKS[0]!)
@@ -60,6 +62,35 @@ export function OptiPanel({
       .catch(() => {})
   }, [open, latest])
 
+  // The install RPC returns before the job finishes: the outcome arrives as
+  // opti.progress (done) and the badge refresh as opti.changed. Without this
+  // the panel sat on "starting" and failures only reached the daemon log.
+  // The callbacks are read through a ref: the page passes fresh closures on
+  // every render, and the subscription must not churn with them.
+  const callbacks = useRef({ onNote, onFailed, onChanged, t })
+  callbacks.current = { onNote, onFailed, onChanged, t }
+  useEffect(() => {
+    return startOptiLink(gameKey_, {
+      onProgress: (progress) => {
+        setPhase(progress.phase)
+        setPercent(progress.percent != null ? Math.round(progress.percent) : null)
+      },
+      onFinished: (result) => {
+        setPhase('')
+        setPercent(null)
+        const cb = callbacks.current
+        if (result.ok) {
+          pushNotice({ tone: 'alive', title: cb.t('OptiScaler installed') })
+          cb.onNote('')
+          cb.onChanged()
+        } else {
+          cb.onFailed(result.error || cb.t('OptiScaler install failed'))
+        }
+      },
+      onChanged: () => callbacks.current.onChanged(),
+    })
+  }, [gameKey_.store, gameKey_.id])
+
   const install = async (advanced: boolean) => {
     if (busy) return
     setBusy(true)
@@ -77,9 +108,9 @@ export function OptiPanel({
           : {},
       )
       setPhase('starting')
+      setPercent(null)
       pushNotice({ tone: 'becoming', title: t('OptiScaler installing') })
       onNote(t('OptiScaler installing'))
-      onChanged()
     } catch (error) {
       onFailed(errorMessage(error))
     } finally {
@@ -169,7 +200,7 @@ export function OptiPanel({
           )}
           {phase ? (
             <span className="l-type-mono" style={{ color: 'var(--lithic-fg3)' }}>
-              {phase}
+              {percent != null ? `${t(phase)} ${percent}%` : t(phase)}
             </span>
           ) : null}
         </div>

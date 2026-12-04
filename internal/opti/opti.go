@@ -44,6 +44,9 @@ type Progress struct {
 	Phase   string   `json:"phase"`
 	Percent *float64 `json:"percent"`
 	Done    bool     `json:"done"`
+	// Error carries the reason on a failed job's final event, so a client can
+	// show it without reading the daemon log.
+	Error string `json:"error,omitempty"`
 }
 
 type Manager interface {

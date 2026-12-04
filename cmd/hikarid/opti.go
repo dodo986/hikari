@@ -18,6 +18,9 @@ func (d *daemon) registerOpti(srv *api.Server) {
 		if p.Percent != nil {
 			ev["percent"] = *p.Percent
 		}
+		if p.Error != "" {
+			ev["error"] = p.Error
+		}
 		if store != "" {
 			ev["store"] = store
 			ev["id"] = id
@@ -83,7 +86,7 @@ func (d *daemon) registerOpti(srv *api.Server) {
 			})
 			if err != nil {
 				d.log.Error("optiscaler download failed", "tag", p.Tag, "err", err)
-				publishProgress("", "", opti.Progress{Phase: "error", Done: true})
+				publishProgress("", "", opti.Progress{Phase: "error", Done: true, Error: err.Error()})
 				return
 			}
 		}()
@@ -151,8 +154,10 @@ func (d *daemon) registerOpti(srv *api.Server) {
 			})
 			if err != nil {
 				d.log.Error("optiscaler install failed", "game", g.Key(), "err", err)
-				done := true
-				publishProgress(p.Store, p.ID, opti.Progress{Phase: "error", Done: done})
+				publishProgress(p.Store, p.ID, opti.Progress{Phase: "error", Done: true, Error: err.Error()})
+				// A failed install may still have written part of the manifest;
+				// let the panel re-read the badge instead of guessing.
+				srv.Publish("opti.changed", map[string]any{"store": p.Store, "id": p.ID, "installed": false})
 				return
 			}
 			srv.Publish("opti.changed", map[string]any{"store": p.Store, "id": p.ID, "installed": true})

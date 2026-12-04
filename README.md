@@ -55,8 +55,10 @@ Be aware that hikari is being developed as a hobby project for my own fun and us
   Arch).
 - Go 1.27 to build from source; Go 1.27 plus Node 20 and npm to build the
   window (`frontend/scripts/build-host.sh`).
-- Store engines on `PATH`: `legendary`, `gogdl`, `nile` (optional: `comet`
-  for GOG achievements).
+- Store engines: the AppImage bundles `legendary`, `gogdl`, `nile` and
+  `comet`, so store sign in works out of the box. Source and tarball installs
+  pick them up from `PATH` (or beside the daemon binary), or from
+  `engines.*_bin` in `settings.toml`.
 - `umu-launcher` and/or Wine/Proton builds for Windows titles.
 - For the Mods page: `python3` and an Amethyst Mod Manager install
   (`hikari mods setup` fetches the backend's Python packages into Hikari's
@@ -74,9 +76,11 @@ chmod +x hikari-vX.Y.Z-x86_64.AppImage
 ./hikari-vX.Y.Z-x86_64.AppImage
 ```
 
-The AppImage carries the daemon, the CLI and the window, and it must stay in a
-writable folder so it can update itself. A package built from
-`packaging/PKGBUILD` installs the same three from source.
+The AppImage carries the daemon, the CLI, the window and the store engines
+(legendary, gogdl, nile, comet), and it must stay in a writable folder so it
+can update itself. It starts the daemon on launch and keeps it running after
+the window closes. A package built from `packaging/PKGBUILD` installs the same
+three from source.
 
 Or install the tarball into your home:
 

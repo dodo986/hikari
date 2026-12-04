@@ -37,6 +37,8 @@ const EVENTS = [
   'install.progress',
   'game.state',
   'auth.changed',
+  'opti.progress',
+  'opti.changed',
   'mods.progress',
   'mods.log',
   'mods.auth_url',

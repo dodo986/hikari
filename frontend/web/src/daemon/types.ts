@@ -282,6 +282,15 @@ export interface OptiStatus {
   launch_options?: string
 }
 
+export interface OptiProgress {
+  phase: string
+  percent?: number
+  done: boolean
+  store?: string
+  id?: string
+  error?: string
+}
+
 export interface OptiGpu {
   vendor?: string
   name?: string

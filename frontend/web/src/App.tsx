@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { checkUpdate } from './daemon/api'
+import { createDaemonAutoStart } from './daemon/autoStart'
 import { rpc, startDaemonLink } from './daemon/link'
 import { startModsLink } from './daemon/modsLink'
 import { useDaemon } from './daemon/store'
-import { startDaemon } from './host/bridge'
+import { hasHost, startDaemon } from './host/bridge'
 import { useT } from './i18n/t'
 import { errorMessage } from './lib/errors'
 import { useHotkeys } from './lib/hotkeys'
@@ -58,6 +59,16 @@ export function App() {
       stopMods()
     }
   }, [])
+
+  // Basic functions must not wait for a button: an offline window with a
+  // desktop host starts its own daemon and reconnects.
+  const autoStart = useMemo(
+    () => createDaemonAutoStart({ hasHost, startDaemon, retry: () => rpc.retry() }),
+    [],
+  )
+  useEffect(() => {
+    autoStart(connection)
+  }, [connection, autoStart])
 
   useEffect(() => {
     if (connection !== 'live') return
