@@ -53,7 +53,7 @@ Be aware that hikari is being developed as a hobby project for my own fun and us
 
 - Linux; the window needs GTK3 and WebKitGTK 4.1 (`gtk3`, `webkit2gtk-4.1` on
   Arch).
-- Go 1.27 to build from source; Go 1.27 plus Node 20 and npm to build the
+- Go 1.27 to build from source; Go 1.27 plus Node 22 and npm to build the
   window (`frontend/scripts/build-host.sh`).
 - Store engines: the AppImage bundles `legendary`, `gogdl`, `nile` and
   `comet`, so store sign in works out of the box. Source and tarball installs

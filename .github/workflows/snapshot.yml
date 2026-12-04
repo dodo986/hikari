@@ -9,14 +9,14 @@ jobs:
   tarball:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/web/package-lock.json
       - name: Window build dependencies
@@ -46,7 +46,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/appimagetool.AppImage"
           APPIMAGETOOL="$RUNNER_TEMP/appimagetool.AppImage" scripts/build-appimage.sh "0.0.0-snapshot-${GITHUB_SHA::7}" x86_64
       - if: steps.gate.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hikari-snapshot-${{ github.sha }}
           path: dist/*
