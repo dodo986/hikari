@@ -32,6 +32,9 @@ jobs:
       - name: Web tests
         working-directory: frontend/web
         run: npm ci && npm test
+      - name: Web lint
+        working-directory: frontend/web
+        run: npm run lint
       - name: Window bundle
         run: scripts/build-window.sh
       - name: Window tests
